@@ -107,8 +107,9 @@ def launch_setup(context, *args, **kwargs):
     robot_description_config = xacro.process_file(xacro_file)
     robot_description_xml = robot_description_config.toxml()
 
-    # Apply ROS REP-103 standard camera optical frames and rotation (Task: SLAM Fix 4)
-    # Optical convention: +Z forward, +X right, +Y down (rpy="-1.57079632679 0 -1.57079632679")
+    # Keep Gazebo's sensor frame in body coordinates (+X forward, +Y left,
+    # +Z up): its point cloud already uses these axes. Only the separate
+    # optical frames use +Z forward, +X right, +Y down.
     optical_rep103_frames = """
   <!-- Standard ROS REP-103 Optical Frames (Task: SLAM Fix 4) -->
   <link name="camera_depth_optical_frame"/>
@@ -124,12 +125,6 @@ def launch_setup(context, *args, **kwargs):
     <origin xyz="0 0 0" rpy="-1.57079632679 0 -1.57079632679"/>
   </joint>
 """
-    robot_description_xml = re.sub(
-        r'(<joint name="camera_optical_joint"[^>]*>.*?<origin\s+[^>]*?)rpy="[^"]*"',
-        r'\1rpy="-1.57079632679 0 -1.57079632679"',
-        robot_description_xml,
-        flags=re.DOTALL
-    )
     if '<link name="camera_depth_optical_frame"' not in robot_description_xml:
         robot_description_xml = robot_description_xml.replace('</robot>', optical_rep103_frames + '\n</robot>')
 
