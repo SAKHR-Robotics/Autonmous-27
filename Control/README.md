@@ -104,7 +104,7 @@ Start the simulator in the supported environment, without the old teleop or Nav2
 ```bash
 ros2 launch my_robot_description gazebo.launch.py \
   world:=empty_with_sensors.sdf publish_map_tf:=true \
-  publish_camera_tf:=true bridge_sim_tf:=true
+  publish_camera_tf:=false bridge_sim_tf:=true
 ```
 
 In a second shell in that same ROS environment, run the guard from its mounted source path:

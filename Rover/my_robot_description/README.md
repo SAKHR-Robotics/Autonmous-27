@@ -1,6 +1,6 @@
 # Robot Description & Simulation (`my_robot_description`)
 
-Autonomous 4-wheeled skid-steer Mars rover simulation package for ROS 2 Jazzy and Gazebo Harmonic/Ignition.
+ROS 2 Jazzy / Gazebo Harmonic description and simulation package for the ERCMRV01 CAD V2 rover.
 
 ---
 
@@ -8,14 +8,17 @@ Autonomous 4-wheeled skid-steer Mars rover simulation package for ROS 2 Jazzy an
 
 This package defines the robot kinematics, URDF/Xacro models, sensor transforms, and Gazebo world spawning orchestration:
 
-- **Robot Model**: 4-wheel skid-steer rover with chassis, suspension arms, drill motors, RealSense D435 RGB-D depth camera, and BNO055 IMU.
+- **Robot Model**: the SolidWorks-exported ERCMRV01 V2 model, with four wheels, steering assemblies, RealSense D435i camera, and BNO055 IMU.
 - **Simulation Bridge**: ROS-GZ parameter bridge routing `/cmd_vel`, `/odom`, `/camera/*`, and `/imu/data`.
 - **TF Ownership**: Configured with `bridge_sim_tf:=false` in production so the EKF (`robot_localization`) holds sole transform authority over `odom ➔ base_link`.
 
-The description uses `base_link` as its root and a fixed child
-`base_footprint` 0.255 m below it. Sensor mounts remain relative to the chassis.
-Gazebo odometry uses `base_link` as its child frame, and the IMU explicitly
-reports `imu_link`. Only one bridge publishes `/imu/data`. Leave
+The simulation description adds a `base_link` adapter that rotates CAD forward
+(`-Y`) into ROS forward (`+X`), and a `base_footprint` about 0.446 m below the
+CAD root. CAD sensor mounts remain attached to the chassis. Gazebo odometry uses
+`base_link` as its child frame, and the IMU reports `imu_link`. In the current
+skid-steer simulation, steering pivots are held at neutral while the four tire
+joints are driven; the CAD source URDF retains the bounded steering joints.
+Only one bridge publishes `/imu/data`. Leave
 `publish_map_tf`, `publish_camera_tf` and `bridge_sim_tf` false with real SLAM.
 The selected validation world is `final_world_R&A.world`; quote its launch
 argument, for example `'world:=final_world_R&A.world'`.
@@ -98,9 +101,8 @@ ros2 launch my_robot_description display.launch.py
 
 ## 📐 Kinematic & Physical Specifications
 
-- **Chassis Dimensions**: $0.4\times 0.4\times 0.15\text{ m}$ (center box).
-- **Track Width**: $0.65\text{ m}$ (wheel separation lateral).
-- **Wheel Base**: $0.4\text{ m}$ (wheel separation longitudinal).
-- **Wheel Radius**: $0.15\text{ m}$.
+- **Wheel Track**: $0.71044\text{ m}$ between left/right tire centers (from exported joint origins and mesh centers).
+- **Wheelbase**: approximately $0.829\text{ m}$ between front/rear tire centers.
+- **Wheel Size**: approximately $0.256\text{ m}$ diameter and $0.122\text{ m}$ width; simulation radius is $0.128\text{ m}$.
 - **Drive Configuration**: 4-wheel skid-steer (differential drive plugin).
-- **Camera Mount**: Pitched down $15^\circ$, centered on front face ($x = +0.215\text{ m}$).
+- **Camera and IMU Mounts**: CAD-exported fixed mount poses; verify their optical orientation against the physical assembly before using sensor data for navigation.

@@ -1,0 +1,597 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This URDF was automatically created by SolidWorks to URDF Exporter! Originally created by Stephen Brawner (brawner@gmail.com) 
+     Commit Version: 1.6.0-4-g7f85cfe  Build Version: 1.6.7995.38578
+     For more information, please see http://wiki.ros.org/sw_urdf_exporter -->
+<robot
+  name="ERCMRV01.SLDASM">
+  <link
+    name="Rover">
+    <inertial>
+      <origin
+        xyz="-7.4207E-05 0.064863 -0.14429"
+        rpy="0 0 0" />
+      <mass
+        value="26" />
+      <inertia
+        ixx="0.5592"
+        ixy="-0.00012498"
+        ixz="-2.2718E-05"
+        iyy="0.32701"
+        iyz="0.0088655"
+        izz="0.56475" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ercmrv01_v2_sim/meshes/Rover.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ERCMRV01.SLDASM/meshes/Rover.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <link
+    name="Steering1">
+    <inertial>
+      <origin
+        xyz="0.063385 -2.4481E-06 -0.11722"
+        rpy="0 0 0" />
+      <mass
+        value="0.5" />
+      <inertia
+        ixx="0.0017538"
+        ixy="-8.9682E-09"
+        ixz="0.00041697"
+        iyy="0.0021356"
+        iyz="-3.4318E-09"
+        izz="0.00069732" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ercmrv01_v2_sim/meshes/Steering1.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ERCMRV01.SLDASM/meshes/Steering1.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint1"
+    type="revolute">
+    <origin
+      xyz="0.35522 -0.41483 -0.080947"
+      rpy="0 0 3.1416" />
+    <parent
+      link="Rover" />
+    <child
+      link="Steering1" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-1.57"
+      upper="1.57"
+      effort="30"
+      velocity="5" />
+  </joint>
+  <link
+    name="Tire1">
+    <inertial>
+      <origin
+        xyz="-0.051603 -5.3936E-05 0.00018375"
+        rpy="0 0 0" />
+      <mass
+        value="3" />
+      <inertia
+        ixx="0.034231"
+        ixy="-4.1907E-07"
+        ixz="9.3208E-07"
+        iyy="0.020685"
+        iyz="3.109E-07"
+        izz="0.020685" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ercmrv01_v2_sim/meshes/Tire1.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ERCMRV01.SLDASM/meshes/Tire1.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint2"
+    type="continuous">
+    <origin
+      xyz="0.055763 0 -0.21946"
+      rpy="0 0 0" />
+    <parent
+      link="Steering1" />
+    <child
+      link="Tire1" />
+    <axis
+      xyz="1 0 0" />
+  </joint>
+  <link
+    name="Steering2">
+    <inertial>
+      <origin
+        xyz="0.063385 -2.4481E-06 -0.11722"
+        rpy="0 0 0" />
+      <mass
+        value="0.5" />
+      <inertia
+        ixx="0.0017538"
+        ixy="-8.9682E-09"
+        ixz="0.00041697"
+        iyy="0.0021356"
+        iyz="-3.4318E-09"
+        izz="0.00069732" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ercmrv01_v2_sim/meshes/Steering2.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ERCMRV01.SLDASM/meshes/Steering2.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint3"
+    type="revolute">
+    <origin
+      xyz="0.35522 0.41483 -0.080947"
+      rpy="0 0 3.1416" />
+    <parent
+      link="Rover" />
+    <child
+      link="Steering2" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-1.57"
+      upper="1.57"
+      effort="30"
+      velocity="5" />
+  </joint>
+  <link
+    name="Tire2">
+    <inertial>
+      <origin
+        xyz="-0.051604 0.00014415 -0.00012906"
+        rpy="0 0 0" />
+      <mass
+        value="3" />
+      <inertia
+        ixx="0.034243"
+        ixy="8.5643E-07"
+        ixz="-5.7941E-07"
+        iyy="0.020691"
+        iyz="7.2653E-08"
+        izz="0.020692" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ercmrv01_v2_sim/meshes/Tire2.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ERCMRV01.SLDASM/meshes/Tire2.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint4"
+    type="continuous">
+    <origin
+      xyz="0.055763 0 -0.21946"
+      rpy="0 0 0" />
+    <parent
+      link="Steering2" />
+    <child
+      link="Tire2" />
+    <axis
+      xyz="1 0 0" />
+  </joint>
+  <link
+    name="Steering3">
+    <inertial>
+      <origin
+        xyz="-0.063385 0.004918 -0.11712"
+        rpy="0 0 0" />
+      <mass
+        value="0.5" />
+      <inertia
+        ixx="0.0017538"
+        ixy="1.7477E-05"
+        ixz="-0.0004166"
+        iyy="0.0021331"
+        iyz="6.0266E-05"
+        izz="0.00069985" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ercmrv01_v2_sim/meshes/Steering3.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ERCMRV01.SLDASM/meshes/Steering3.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint5"
+    type="revolute">
+    <origin
+      xyz="-0.35522 0.41295 -0.098312"
+      rpy="0 0 3.1416" />
+    <parent
+      link="Rover" />
+    <child
+      link="Steering3" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-1.57"
+      upper="1.57"
+      effort="30"
+      velocity="5" />
+  </joint>
+  <link
+    name="Tire3">
+    <inertial>
+      <origin
+        xyz="0.051603 9.8783E-05 -0.00016405"
+        rpy="0 0 0" />
+      <mass
+        value="3" />
+      <inertia
+        ixx="0.034231"
+        ixy="-4.0264E-07"
+        ixz="9.3929E-07"
+        iyy="0.020686"
+        iyz="-4.7233E-08"
+        izz="0.020685" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ercmrv01_v2_sim/meshes/Tire3.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ERCMRV01.SLDASM/meshes/Tire3.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint6"
+    type="continuous">
+    <origin
+      xyz="-0.055763 0.0092006 -0.21926"
+      rpy="0 0 0" />
+    <parent
+      link="Steering3" />
+    <child
+      link="Tire3" />
+    <axis
+      xyz="1 0 0" />
+  </joint>
+  <link
+    name="Steering4">
+    <inertial>
+      <origin
+        xyz="-0.063385 0.004918 -0.11712"
+        rpy="0 0 0" />
+      <mass
+        value="0.5" />
+      <inertia
+        ixx="0.0017538"
+        ixy="1.7477E-05"
+        ixz="-0.0004166"
+        iyy="0.0021331"
+        iyz="6.0266E-05"
+        izz="0.00069985" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ercmrv01_v2_sim/meshes/Steering4.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ERCMRV01.SLDASM/meshes/Steering4.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint7"
+    type="revolute">
+    <origin
+      xyz="-0.35522 -0.41598 -0.06352"
+      rpy="0 0 3.1416" />
+    <parent
+      link="Rover" />
+    <child
+      link="Steering4" />
+    <axis
+      xyz="0 0 -1" />
+    <limit
+      lower="-1.57"
+      upper="1.57"
+      effort="30"
+      velocity="5" />
+  </joint>
+  <link
+    name="Tire4">
+    <inertial>
+      <origin
+        xyz="0.051604 -0.00017338 -8.5869E-05"
+        rpy="0 0 0" />
+      <mass
+        value="3" />
+      <inertia
+        ixx="0.034243"
+        ixy="9.8007E-07"
+        ixz="3.2962E-07"
+        iyy="0.020691"
+        iyz="9.8038E-08"
+        izz="0.020691" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ercmrv01_v2_sim/meshes/Tire4.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.75294 0.75294 0.75294 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ERCMRV01.SLDASM/meshes/Tire4.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint8"
+    type="continuous">
+    <origin
+      xyz="-0.055763 0.0092006 -0.21926"
+      rpy="0 0 0" />
+    <parent
+      link="Steering4" />
+    <child
+      link="Tire4" />
+    <axis
+      xyz="1 0 0" />
+  </joint>
+  <link
+    name="Camera">
+    <inertial>
+      <origin
+        xyz="2.6341E-05 -0.011444 -0.00013611"
+        rpy="0 0 0" />
+      <mass
+        value="0.072" />
+      <inertia
+        ixx="7.71E-06"
+        ixy="1.7847E-08"
+        ixz="-2.4825E-10"
+        iyy="7.1255E-05"
+        iyz="4.9298E-08"
+        izz="7.0257E-05" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ercmrv01_v2_sim/meshes/Camera.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="0.89804 0.91765 0.92941 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ERCMRV01.SLDASM/meshes/Camera.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint9"
+    type="fixed">
+    <origin
+      xyz="3.7606E-05 -0.43933 -0.068449"
+      rpy="0 0 3.1416" />
+    <parent
+      link="Rover" />
+    <child
+      link="Camera" />
+    <axis
+      xyz="0 0 0" />
+  </joint>
+  <link
+    name="IMU">
+    <inertial>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <mass
+        value="0.001" />
+      <inertia
+        ixx="0"
+        ixy="0"
+        ixz="0"
+        iyy="0"
+        iyz="0"
+        izz="0" />
+    </inertial>
+    <visual>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ercmrv01_v2_sim/meshes/IMU.STL" />
+      </geometry>
+      <material
+        name="">
+        <color
+          rgba="1 1 1 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin
+        xyz="0 0 0"
+        rpy="0 0 0" />
+      <geometry>
+        <mesh
+          filename="package://ERCMRV01.SLDASM/meshes/IMU.STL" />
+      </geometry>
+    </collision>
+  </link>
+  <joint
+    name="Joint10"
+    type="fixed">
+    <origin
+      xyz="9.3768E-05 0.070569 -0.1646"
+      rpy="0 0 -3.1416" />
+    <parent
+      link="Rover" />
+    <child
+      link="IMU" />
+    <axis
+      xyz="0 0 0" />
+  </joint>
+</robot>
