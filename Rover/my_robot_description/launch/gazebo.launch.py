@@ -12,19 +12,20 @@ Use this to test the robot in Gazebo simulation.
 """
 
 import os
-import shlex
+import runpy
 from launch import LaunchDescription
-from launch.actions import ExecuteProcess, IncludeLaunchDescription, RegisterEventHandler
+from launch.actions import (
+    DeclareLaunchArgument,
+    ExecuteProcess,
+    OpaqueFunction,
+    RegisterEventHandler,
+    Shutdown,
+    TimerAction,
+)
 from launch.event_handlers import OnProcessExit
-from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command
+from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
-import xacro
-
-
-from launch.actions import DeclareLaunchArgument, OpaqueFunction
-from launch.substitutions import LaunchConfiguration
 import re
 
 def launch_setup(context, *args, **kwargs):
@@ -101,38 +102,18 @@ def launch_setup(context, *args, **kwargs):
     os.environ['IGN_GAZEBO_RESOURCE_PATH'] = ign_path
     os.environ['GZ_SIM_RESOURCE_PATH'] = gz_path
 
-    # Path to the xacro file
-    xacro_file = os.path.join(pkg_share, 'urdf', 'my_robot.urdf.xacro')
-    
-    # Process the xacro file to generate URDF
-    robot_description_config = xacro.process_file(xacro_file)
-    robot_description_xml = robot_description_config.toxml()
-
-    # Apply ROS REP-103 standard camera optical frames and rotation (Task: SLAM Fix 4)
-    # Optical convention: +Z forward, +X right, +Y down (rpy="-1.57079632679 0 -1.57079632679")
-    optical_rep103_frames = """
-  <!-- Standard ROS REP-103 Optical Frames (Task: SLAM Fix 4) -->
-  <link name="camera_depth_optical_frame"/>
-  <joint name="camera_depth_optical_joint" type="fixed">
-    <parent link="camera_link"/>
-    <child link="camera_depth_optical_frame"/>
-    <origin xyz="0 0 0" rpy="-1.57079632679 0 -1.57079632679"/>
-  </joint>
-  <link name="camera_color_optical_frame"/>
-  <joint name="camera_color_optical_joint" type="fixed">
-    <parent link="camera_link"/>
-    <child link="camera_color_optical_frame"/>
-    <origin xyz="0 0 0" rpy="-1.57079632679 0 -1.57079632679"/>
-  </joint>
-"""
-    robot_description_xml = re.sub(
-        r'(<joint name="camera_optical_joint"[^>]*>.*?<origin\s+[^>]*?)rpy="[^"]*"',
-        r'\1rpy="-1.57079632679 0 -1.57079632679"',
-        robot_description_xml,
-        flags=re.DOTALL
-    )
-    if '<link name="camera_depth_optical_frame"' not in robot_description_xml:
-        robot_description_xml = robot_description_xml.replace('</robot>', optical_rep103_frames + '\n</robot>')
+    # Use the checked CAD V2 URDF and its tested ROS/Gazebo adaptation. The
+    # source CAD joints and inertial data are read-only; only the generated
+    # simulation description pins steering, normalizes frames, and simplifies
+    # collision geometry for the four-wheel skid-steer drive.
+    from ament_index_python.packages import get_package_share_directory
+    v2_share = get_package_share_directory('ercmrv01_v2_sim')
+    v2_urdf = os.path.join(v2_share, 'urdf', 'ERCMRV01.SLDASM.urdf')
+    model_builder = runpy.run_path(
+        os.path.join(v2_share, 'launch', 'test_gazebo.launch.py'))
+    robot_description_xml = model_builder['build_test_description'](
+        v2_urdf, v2_share, model_name='my_robot', enable_sensors=True)
+    gazebo_system_plugin_path = model_builder['gazebo_system_plugin_path']()
 
     robot_description = {'robot_description': robot_description_xml}
     
@@ -148,16 +129,34 @@ def launch_setup(context, *args, **kwargs):
         ]
     )
     
-    # Gazebo Launch using standard ros_gz_sim package
-    gazebo = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource([
-            os.path.join(FindPackageShare('ros_gz_sim').find('ros_gz_sim'),
-                        'launch', 'gz_sim.launch.py')
-        ]),
-        launch_arguments={
-            'gz_args': f"-r {shlex.quote(world_path)}",
-            'on_exit_shutdown': 'true'
-        }.items()
+    # Launch Gazebo directly. The shared ros_gz_sim launcher scans every
+    # package in this workspace and currently encounters unrelated stale
+    # package-index entries. Clear Snap GTK/GIO variables for the GUI process
+    # to avoid loading Snap's incompatible libpthread.
+    gazebo_env = [
+        'env', '-u', 'GIO_MODULE_DIR', '-u', 'GSETTINGS_SCHEMA_DIR',
+        '-u', 'GTK_EXE_PREFIX', '-u', 'GTK_PATH',
+        '-u', 'GTK_IM_MODULE_FILE', '-u', 'LOCPATH',
+        '-u', 'XDG_DATA_DIRS', '-u', 'XDG_DATA_HOME',
+    ]
+    gazebo_environment = {
+        'GZ_SIM_RESOURCE_PATH': gz_path,
+        'GZ_SIM_SYSTEM_PLUGIN_PATH': gazebo_system_plugin_path,
+    }
+    gazebo_server = ExecuteProcess(
+        cmd=[
+            *gazebo_env, 'gz', 'sim', '-s', '-r',
+            '--headless-rendering', world_path,
+        ],
+        name='gazebo_server',
+        additional_env=gazebo_environment,
+        output='screen',
+    )
+    gazebo_gui = ExecuteProcess(
+        cmd=[*gazebo_env, 'gz', 'sim', '-g'],
+        name='gazebo_gui',
+        additional_env=gazebo_environment,
+        output='screen',
     )
     
     # Spawn Robot Entity
@@ -170,7 +169,7 @@ def launch_setup(context, *args, **kwargs):
             '-world', world_name,
             '-x', '0.0',
             '-y', '0.0',
-            '-z', '1.5'  # Spawn slightly above the ground to land gently without tunneling
+            '-z', '1.5'
         ],
         output='screen'
     )
@@ -180,7 +179,7 @@ def launch_setup(context, *args, **kwargs):
     bridge_arguments = [
         '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
         '/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
-        '/odom@nav_msgs/msg/Odometry@gz.msgs.Odometry',
+        '/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
         '/imu@sensor_msgs/msg/Imu[gz.msgs.IMU',
         f'/world/{world_name}/model/my_robot/joint_state@sensor_msgs/msg/JointState[gz.msgs.Model',
         f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/image@sensor_msgs/msg/Image[gz.msgs.Image',
@@ -222,21 +221,6 @@ def launch_setup(context, *args, **kwargs):
     )
 
     publish_map_tf = LaunchConfiguration('publish_map_tf').perform(context).lower() in ['true', '1']
-    publish_camera_tf = LaunchConfiguration('publish_camera_tf').perform(context).lower() in ['true', '1']
-
-    # Static transform publisher to bridge Gazebo's camera sensor frame to REP-103 optical frame
-    # (Only active in standalone mode when SLAM static_transforms.launch.py is NOT running)
-    camera_tf_node = Node(
-        package='tf2_ros',
-        executable='static_transform_publisher',
-        name='camera_optical_bridge',
-        arguments=['--x', '0', '--y', '0', '--z', '0',
-                   '--roll', '0', '--pitch', '0', '--yaw', '0',
-                   '--frame-id', 'camera_depth_optical_frame',
-                   '--child-frame-id', 'my_robot/camera_link/camera'],
-        parameters=[{'use_sim_time': True}],
-        output='screen'
-    )
 
     # Static transform publisher to bridge map to odom
     # (Only active for standalone teleop when SLAM RTAB-Map is NOT running)
@@ -253,14 +237,24 @@ def launch_setup(context, *args, **kwargs):
     )
 
     nodes = [
-        gazebo,
+        gazebo_server,
         robot_state_publisher_node,
         joint_state_publisher_node,
-        spawn_entity,
+        TimerAction(period=3.0, actions=[spawn_entity]),
         bridge,
+        RegisterEventHandler(OnProcessExit(
+            target_action=spawn_entity,
+            on_exit=[gazebo_gui],
+        )),
+        RegisterEventHandler(OnProcessExit(
+            target_action=gazebo_server,
+            on_exit=[Shutdown()],
+        )),
+        RegisterEventHandler(OnProcessExit(
+            target_action=gazebo_gui,
+            on_exit=[Shutdown()],
+        )),
     ]
-    if publish_camera_tf:
-        nodes.append(camera_tf_node)
     if publish_map_tf:
         nodes.append(map_to_odom_node)
 
@@ -282,7 +276,7 @@ def generate_launch_description():
     publish_camera_tf_arg = DeclareLaunchArgument(
         'publish_camera_tf',
         default_value='false',
-        description='Publish static camera optical TF (set false when SLAM static_transforms.launch.py is active)'
+        description='Deprecated compatibility argument; camera frames are published by robot_state_publisher'
     )
     bridge_sim_tf_arg = DeclareLaunchArgument(
         'bridge_sim_tf',

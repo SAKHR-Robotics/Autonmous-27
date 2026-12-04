@@ -29,7 +29,7 @@ def setup(context):
     return [
         IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'gazebo.launch.py')),
             launch_arguments={'world': LaunchConfiguration('world'), 'publish_map_tf': 'true',
-                              'bridge_sim_tf': 'true', 'publish_camera_tf': 'true'}.items()),
+                              'bridge_sim_tf': 'true', 'publish_camera_tf': 'false'}.items()),
         RegisterEventHandler(OnProcessExit(target_action=guard,
             on_exit=[EmitEvent(event=Shutdown(reason='Teleop guard exited'))])),
         RegisterEventHandler(OnProcessExit(target_action=gui,

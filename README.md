@@ -196,11 +196,11 @@ ros2 launch my_robot_description gazebo.launch.py
 ```
 
 > [!NOTE]
-> By default, `gazebo.launch.py` loads `world1.world` with `publish_map_tf:=false` and `publish_camera_tf:=false` to ensure clean integration when running with the SLAM stack (RTAB-Map publishes dynamic `map ➔ odom`).
+> By default, `gazebo.launch.py` loads `world1.world` with `publish_map_tf:=false` and `bridge_sim_tf:=false` to leave TF ownership to SLAM. The CAD V2 model publishes its camera frames through `robot_state_publisher`; no extra camera static transform is needed.
 >
 > If running standalone teleop/visualization without SLAM, pass:
 > ```bash
-> ros2 launch my_robot_description gazebo.launch.py publish_map_tf:=true publish_camera_tf:=true
+> ros2 launch my_robot_description gazebo.launch.py publish_map_tf:=true
 > ```
 >
 > If you want to launch the rover in the **empty world** instead, run:

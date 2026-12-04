@@ -35,3 +35,4 @@ Makefile
 
 # Multi-agent teamwork scratch
 .agents/
+/URDF V2/ERCMRV01.SLDASM/meshes/Rover.STL

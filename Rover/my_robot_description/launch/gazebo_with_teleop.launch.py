@@ -29,8 +29,8 @@ def generate_launch_description():
 
     publish_camera_tf_arg = DeclareLaunchArgument(
         'publish_camera_tf',
-        default_value='true',
-        description='Publish static camera optical TF for standalone teleop visualization'
+        default_value='false',
+        description='Deprecated compatibility argument; camera frames come from robot_state_publisher'
     )
 
     bridge_sim_tf_arg = DeclareLaunchArgument(
