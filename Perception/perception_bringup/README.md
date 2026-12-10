@@ -43,7 +43,8 @@ ros2 launch perception_bringup rviz.launch.py use_sim_time:=true
 RViz accepts `fixed_frame`, `rviz_config`, `rgb_topic` and
 `input_pointcloud_topic`. The combined launch exposes `rviz_fixed_frame` and
 forwards its selected camera topics. Sensor displays use Best Effort.
-RobotModel, raw/pose-debug images, costmap, debug clouds and global marker map displays start disabled
+The raw RGB and marker detection debug image displays start enabled.
+RobotModel, pose-debug images, costmap, debug clouds and global marker map displays start disabled
 because their external/optional producers may be absent. Enable a display only
 after selecting its producer and checking TF. There are no testing truth overlays.
 
@@ -53,3 +54,10 @@ users need neither marker processing nor bringup installed.
 
 See the [launch inventory and sensor setup](../RUNBOOK.md) and
 [Docker validation commands](../TESTING_GUIDE.md).
+
+Starting perception processes does not open the Control Station or a camera
+window. Production launch defaults to `launch_rviz:=false`. To inspect camera
+images without the Control Station, keep the simulator running and launch the
+RViz-only command above. Its `Camera RGB Feed` display uses `/camera/image_raw`.
+Terrain `Frame processed` messages and marker processing statistics indicate
+input data is being consumed; they do not mean a viewer window was launched.
