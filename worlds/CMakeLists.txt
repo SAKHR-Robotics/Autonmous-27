@@ -22,4 +22,9 @@ install(DIRECTORY data models
   DESTINATION share/${PROJECT_NAME}
 )
 
+# Install interactive world selector script
+install(PROGRAMS launch_world.sh
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 ament_package()

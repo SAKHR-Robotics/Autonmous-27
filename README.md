@@ -212,13 +212,13 @@ ros2 launch my_robot_description gazebo.launch.py
 
 ### 2. Launching the World Only (Without Rover)
 
-To launch only the Mars Yard simulation world (with rocks) without spawning the rover:
+Run the interactive world selector (or pass `--world <name>`):
 
 ```bash
-ros2 launch worlds world1.launch.py
+bash scripts/launch_world.sh
 ```
 
-To launch the empty Mars Yard layout:
+Or launch a specific world directly:
 ```bash
 ros2 launch worlds launch_map.launch.py world:=marsyard.world
 ```
@@ -296,12 +296,22 @@ ros2 launch erc_path_planner path_planning.launch.py use_slam:=true
 ```
 *(Boots Smac Hybrid A* global planner, MPPI trajectory controller, and `costmap_bridge_node` sampling 3D obstacles at 5cm into `/bridge/pointcloud`).*
 
-#### Terminal 5: Teleoperation & Manual Driving
+#### Terminal 5: New Rover Control Station GUI (Manual / Map / Monitoring)
 ```bash
-source install/setup.bash
-ros2 run my_robot_description teleop_gui.py
+bash scripts/launch_new_gui.sh --rover --auto-connect
 ```
-*(Opens Pygame/Tkinter driving GUI publishing to `/cmd_vel`).*
+*(Opens the PySide6 Control Station GUI mounted from `GUI/` with live map, camera, diagnostics, and gated `/cmd_vel_manual` -> `teleop_guard.py` -> `/cmd_vel`).*
+
+---
+
+## 🐳 Docker Deployment (Jetson Orin Nano ↔ Operator Laptop GUI)
+
+| Target | Docker Image | How to Launch | Role |
+| :--- | :--- | :--- | :--- |
+| **Jetson Orin Nano (ARM64)** | `autonomous27:jazzy` (`docker/Dockerfile`) | `docker run --network host --ipc host -e ROS_DOMAIN_ID=42 ... autonomous27:jazzy` | Runs SLAM, Perception, Nav2, and hardware Control headlessly |
+| **Operator / Dev Laptop (Ubuntu 22.04)** | `autonomous27:gui` (`docker/Dockerfile.gui`) | `ROS_DOMAIN_ID=42 bash scripts/run_docker.sh` | Runs Gazebo simulation OR connects the mounted `GUI/` (`bash scripts/launch_new_gui.sh --rover --profile hardware`) to the Jetson over LAN/Wi-Fi |
+
+Both machines communicate directly over FastDDS (`RMW_IMPLEMENTATION=rmw_fastrtps_cpp`) using `network_mode: host` and a matching `ROS_DOMAIN_ID`. See [`docker/README.md`](docker/README.md) for the complete Jetson deployment, firewall/UDP, and multi-terminal instructions.
 
 ---
 
@@ -315,7 +325,7 @@ Every module in the repository can be tested completely in isolation without lau
 | **SLAM & EKF** | `bash scripts/launch_slam.sh` | [`SLAM/rover_slam/README.md`](SLAM/rover_slam/README.md) |
 | **Perception (Rocks & ArUco)** | `bash scripts/launch_perception.sh` | [`Perception/terrain_geometry/README.md`](Perception/terrain_geometry/README.md) |
 | **Path Planning (Nav2 & MPPI)** | `bash scripts/launch_planning.sh` | [`PathPlanning/erc_path_planner/README.md`](PathPlanning/erc_path_planner/README.md) |
-| **Skid-Steer Motor Control** | `ros2 run my_robot_description teleop_gui.py` | [`Control/README.md`](Control/README.md) |
+| **Skid-Steer & GUI Control** | `bash scripts/launch_new_gui.sh --rover` | [`Control/README.md`](Control/README.md) |
 | **Modular Launch Scripts** | `bash scripts/launch_system.sh` | [`scripts/README.md`](scripts/README.md) |
 
 For comprehensive bug audit logs, architectural matrices, and testing verification checklists, consult [`SYSTEM_BUGS_AND_TESTING_GUIDE.md`](SYSTEM_BUGS_AND_TESTING_GUIDE.md).

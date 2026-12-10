@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# 🚀 Simulation Launcher: Mars Yard World & Rover (Modular & Interactive)
+# 🚀 Simulation Launcher: Mars Yard World, MarsRover1 & Control Station GUI
 # ==============================================================================
 # Usage:
-#   ./scripts/launch_sim.sh                     # Interactive Menu
-#   ./scripts/launch_sim.sh --mode prod         # Production (clean TF, for SLAM/Nav2)
-#   ./scripts/launch_sim.sh --mode test         # Standalone testing with Teleop GUI
-#   ./scripts/launch_sim.sh --world marsyard    # Specific world
-#   ./scripts/launch_sim.sh --target world_only # Launch world without spawning rover
+#   ./scripts/launch_sim.sh                        # Interactive Menu + World Picker
+#   ./scripts/launch_sim.sh --mode prod            # Production (clean TF, for SLAM/Nav2)
+#   ./scripts/launch_sim.sh --mode prod_gui        # Production + New Control Station GUI
+#   ./scripts/launch_sim.sh --mode test            # Standalone Teleop + New Control Station GUI
+#   ./scripts/launch_sim.sh --world marsyard.world # Specific world
+#   ./scripts/launch_sim.sh --target world_only    # Launch chosen world without rover
+#   ./scripts/launch_sim.sh --target gui_only      # Launch New Control Station GUI only
 # ==============================================================================
 
 set -e
@@ -16,7 +18,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Source ROS 2 environment
-if [ -z "$ROS_DISTRO" ]; then
+if [ -z "${ROS_DISTRO:-}" ]; then
     if [ -f "/opt/ros/jazzy/setup.bash" ]; then
         source /opt/ros/jazzy/setup.bash
     elif [ -f "/opt/ros/humble/setup.bash" ]; then
@@ -25,9 +27,15 @@ if [ -z "$ROS_DISTRO" ]; then
 fi
 
 # Source workspace install
-if [ -f "$WORKSPACE_ROOT/install/setup.bash" ]; then
-    source "$WORKSPACE_ROOT/install/setup.bash"
-fi
+for setup_candidate in \
+    "/root/ros_build/install/setup.bash" \
+    "$WORKSPACE_ROOT/install/setup.bash" \
+    "$WORKSPACE_ROOT/../install/setup.bash"; do
+    if [ -f "$setup_candidate" ]; then
+        source "$setup_candidate"
+        break
+    fi
+done
 
 # Configure Gazebo model paths
 MODELS_DIR="$WORKSPACE_ROOT/worlds/models"
@@ -37,7 +45,7 @@ export IGN_GAZEBO_RESOURCE_PATH="$EXTRA_PATHS:${IGN_GAZEBO_RESOURCE_PATH:-}"
 
 # Parse CLI arguments
 MODE=""
-WORLD="world1.world"
+WORLD=""
 TARGET="full"
 
 while [[ $# -gt 0 ]]; do
@@ -60,47 +68,91 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
+choose_world_interactive() {
+    local world_script="$WORKSPACE_ROOT/worlds/launch_world.sh"
+    local -a world_list=()
+    if [ -x "$world_script" ] || [ -f "$world_script" ]; then
+        mapfile -t world_list < <(bash "$world_script" --list)
+    fi
+    if [ ${#world_list[@]} -eq 0 ]; then
+        WORLD="final_world_R&A.world"
+        return
+    fi
+    echo "Select World:"
+    for i in "${!world_list[@]}"; do
+        echo "  [$((i + 1))] ${world_list[$i]}"
+    done
+    read -r -p "Choose world [1-${#world_list[@]}] (default 1): " wchoice
+    wchoice="${wchoice:-1}"
+    if [[ "$wchoice" =~ ^[0-9]+$ ]] && [ "$wchoice" -ge 1 ] && [ "$wchoice" -le "${#world_list[@]}" ]; then
+        WORLD="${world_list[$((wchoice - 1))]}"
+    else
+        WORLD="${world_list[0]}"
+    fi
+}
+
 # If no mode specified, prompt interactively
 if [ -z "$MODE" ]; then
     echo "========================================================================"
-    echo "🪐 MARS YARD SIMULATION LAUNCHER"
+    echo "🪐 MARS YARD SIMULATION LAUNCHER (MarsRover1 + New Control Station GUI)"
     echo "========================================================================"
     echo "Select Operating Mode:"
-    echo "  [1] Production (Clean defaults: Gazebo TF bridge OFF, ready for SLAM/EKF)"
-    echo "  [2] Standalone Teleop (Gazebo TF bridge ON, static map TF ON, Teleop GUI)"
-    echo "  [3] World Only (Launch simulation world without rover)"
-    echo "  [4] Teleop GUI Only (Connect to existing simulation)"
-    read -p "Choose option [1-4] (default 1): " choice
+    echo "  [1] Production Sim (Clean TF for SLAM/EKF/Nav2, no GUI)"
+    echo "  [2] Production Sim + New Control Station GUI (Full System profile)"
+    echo "  [3] Standalone Teleop (Sim TF + New Control Station GUI + Guard)"
+    echo "  [4] World Only (Launch simulation world without rover)"
+    echo "  [5] New Control Station GUI Only (Connect to existing simulation)"
+    read -r -p "Choose option [1-5] (default 1): " choice
     case "$choice" in
-        2) MODE="test" ;;
-        3) MODE="prod"; TARGET="world_only" ;;
-        4) TARGET="teleop_only" ;;
+        2) MODE="prod_gui" ;;
+        3) MODE="test" ;;
+        4) MODE="prod"; TARGET="world_only" ;;
+        5) TARGET="gui_only" ;;
         *) MODE="prod" ;;
     esac
+fi
+
+if [ -z "$WORLD" ]; then
+    if [ -t 0 ] && [ "$TARGET" != "gui_only" ]; then
+        echo ""
+        choose_world_interactive
+    else
+        WORLD="final_world_R&A.world"
+    fi
 fi
 
 # Execute selection
 case "$TARGET" in
     world_only)
         echo "🌍 Launching Mars Yard world only (world: $WORLD)..."
-        ros2 launch worlds world1.launch.py
+        exec ros2 launch worlds launch_map.launch.py "world:=$WORLD"
         ;;
-    teleop_only)
-        echo "🎮 Launching Teleop GUI only..."
-        ros2 run my_robot_description teleop_gui.py
+    gui_only|teleop_only)
+        echo "🎮 Launching New Rover Control Station GUI..."
+        exec bash "$SCRIPT_DIR/launch_new_gui.sh" --rover --world "$WORLD"
         ;;
     full|*)
         if [ "$MODE" = "test" ]; then
-            echo "🚀 Launching Rover Simulation in STANDALONE TELEOP mode..."
-            ros2 launch my_robot_description gazebo_with_teleop.launch.py \
-                world:="$WORLD" \
+            echo "🚀 Launching MarsRover1 Simulation + New Control Station GUI (Standalone Teleop)..."
+            exec ros2 launch my_robot_description gazebo_with_teleop.launch.py \
+                "world:=$WORLD" \
                 publish_map_tf:=true \
                 publish_camera_tf:=false \
-                bridge_sim_tf:=true
+                bridge_sim_tf:=true \
+                gui_profile:=gazebo-teleop
+        elif [ "$MODE" = "prod_gui" ]; then
+            echo "🚀 Launching MarsRover1 Simulation + New Control Station GUI (Full System TF)..."
+            exec ros2 launch my_robot_description gazebo_with_teleop.launch.py \
+                "world:=$WORLD" \
+                publish_map_tf:=false \
+                publish_camera_tf:=false \
+                bridge_sim_tf:=false \
+                gui_profile:=full-sim \
+                use_teleop_guard:=true
         else
-            echo "🚀 Launching Rover Simulation in PRODUCTION mode (Clean TF for EKF/SLAM)..."
-            ros2 launch my_robot_description gazebo.launch.py \
-                world:="$WORLD" \
+            echo "🚀 Launching MarsRover1 Simulation in PRODUCTION mode (Clean TF for EKF/SLAM)..."
+            exec ros2 launch my_robot_description gazebo.launch.py \
+                "world:=$WORLD" \
                 publish_map_tf:=false \
                 publish_camera_tf:=false \
                 bridge_sim_tf:=false

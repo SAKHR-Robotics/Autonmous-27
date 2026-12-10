@@ -22,4 +22,41 @@ fi
 if ! docker image inspect autonomous27:gui >/dev/null 2>&1; then
     docker build -t autonomous27:gui -f "$DOCKER_DIR/Dockerfile.gui" "$DOCKER_DIR"
 fi
+
+WS_ROOT="$(cd "$CONTROL_DIR/.." && pwd)"
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --world|-w)
+            export ROVER_WORLD="$2"
+            shift 2
+            ;;
+        --profile)
+            export ROVER_GUI_PROFILE="$2"
+            shift 2
+            ;;
+        --choose-world)
+            if [[ -f "$WS_ROOT/worlds/launch_world.sh" ]]; then
+                mapfile -t WORLD_LIST < <(bash "$WS_ROOT/worlds/launch_world.sh" --list)
+                if [[ ${#WORLD_LIST[@]} -gt 0 ]]; then
+                    echo "Select World for Docker Session:"
+                    for i in "${!WORLD_LIST[@]}"; do
+                        echo "  [$((i + 1))] ${WORLD_LIST[$i]}"
+                    done
+                    read -r -p "Choose world [1-${#WORLD_LIST[@]}] (default 1): " wchoice
+                    wchoice="${wchoice:-1}"
+                    if [[ "$wchoice" =~ ^[0-9]+$ && "$wchoice" -ge 1 && "$wchoice" -le "${#WORLD_LIST[@]}" ]]; then
+                        export ROVER_WORLD="${WORLD_LIST[$((wchoice - 1))]}"
+                    else
+                        export ROVER_WORLD="${WORLD_LIST[0]}"
+                    fi
+                fi
+            fi
+            shift
+            ;;
+        *)
+            shift
+            ;;
+    esac
+done
+
 exec docker compose -f "$DOCKER_DIR/compose.gui.yaml" up --abort-on-container-exit
