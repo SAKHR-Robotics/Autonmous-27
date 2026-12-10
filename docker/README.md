@@ -4,7 +4,18 @@ This directory contains the Docker configuration for running the **Autonomous Ro
 
 ---
 
-## 📋 1. Host Machine Setup (Prerequisites)
+## 🐳 1. Two Layered Images: Jetson Orin Nano vs. Operator Laptop
+
+| Machine | Image | Dockerfile | What runs inside |
+| :--- | :--- | :--- | :--- |
+| **Jetson Orin Nano (ARM64)** | `autonomous27:jazzy` | [`Dockerfile`](Dockerfile) | Headless ROS 2 Jazzy stack (`rover_slam`, Perception, Nav2, Control). No Qt/PySide6 GUI bloat. |
+| **Operator / Dev Laptop (x86_64, Ubuntu 22.04)** | `autonomous27:gui` | [`Dockerfile.gui`](Dockerfile.gui) (`FROM autonomous27:jazzy`) | Everything in `autonomous27:jazzy` **plus** `PySide6`, `pygame`, and `vtk`. Mounts host `GUI/` live at `/gui` for both Gazebo simulation and field control of the Jetson. |
+
+> Why `autonomous27:gui` on the laptop? An Ubuntu 22.04 host runs Python 3.10 and cannot install native ROS 2 Jazzy (`rclpy`) packages. Running the mounted host `GUI/` inside `autonomous27:gui` gives `PySide6` + `vtk` + matching ROS 2 Jazzy DDS over `network_mode: host`.
+
+---
+
+## 📋 2. Host Machine Setup (Prerequisites)
 
 If Docker is not installed on your host Linux machine, run these commands once:
 
@@ -33,105 +44,142 @@ sudo systemctl restart docker
 
 ---
 
-## 🚀 2. Building & Running the Container
+## 🚀 3. Building & Running on the Operator Laptop (`autonomous27:gui`)
 
-Navigate to this `docker/` folder and start the container:
+From `Autonmous_Ws` (or `docker/`):
 
 ```bash
-cd ~/Desktop/MESEKET/Autonmous-27/Autonmous_Ws/docker
-./run_docker.sh
+# Interactive dev/operator container (auto-builds autonomous27:jazzy & autonomous27:gui on first run)
+bash scripts/run_docker.sh
+# (Or from docker/: ./run_docker.sh)
 ```
 
-*(On your first run, Docker will automatically download base images and compile the environment. This takes ~3-5 minutes).*
+For a **one-shot Gazebo + MarsRover1 + New Control Station GUI** session:
+```bash
+bash scripts/run_gui_docker.sh --choose-world --profile full-sim
+```
 
 ---
 
-## 💻 3. What to Run INSIDE the Container
+## 💻 4. What to Run INSIDE the Laptop Container
 
-Once the script starts, your terminal prompt will change to:
-`root@<hostname>:/workspace#`
+Once `run_docker.sh` starts, your terminal prompt is `root@<hostname>:/workspace#` and your host `GUI/` folder is mounted at `/gui`:
 
 ### ⚡ Useful Aliases & Shortcuts (Pre-configured)
-
-The container comes with built-in shortcuts:
 
 | Shortcut | What it does | Command it runs |
 | :--- | :--- | :--- |
 | `help` / `al` | **List all aliases** | Prints colorful cheatsheet of all shortcuts |
 | `bld` | **Build workspace** | `colcon build --symlink-install` |
 | `bldpkg <pkg>` | **Build single package** | `colcon build --symlink-install --packages-select <pkg>` |
-| `bldclean` | **Clean build artifacts** | `rm -rf /workspace/build/* /workspace/install/* /workspace/log/*` |
-| `sros` | **Source ROS & Workspace** | `source /opt/ros/jazzy/setup.bash && source install/setup.bash` |
+| `bldclean` | **Clean build artifacts** | `rm -rf /root/ros_build/build /root/ros_build/install /root/ros_build/log` |
+| `sros` | **Source ROS & Workspace** | `source /opt/ros/jazzy/setup.bash && source /root/ros_build/install/setup.bash` |
 | `sb` / `src` | **Reload shell** | `source ~/.bashrc` |
 | `edital` | **Edit aliases** | `nano ~/.bash_aliases` |
-| `sim` | **Launch Rover & World** | `bash /workspace/testing/LunchWorld\&Rover.sh` |
+| `sim` | **Launch Rover, World & New GUI** | `bash /workspace/testing/LunchWorld\&Rover.sh` |
 | `rviz` | **Launch RViz2** | `ros2 launch my_robot_description rviz_only.launch.py` |
-| `teleop` | **Drive Rover** | `ros2 run teleop_twist_keyboard teleop_twist_keyboard` |
+| `teleop` | **Keyboard teleop** | `ros2 run teleop_twist_keyboard teleop_twist_keyboard` |
 
----
-
-### Step 1: Build the Workspace
+### Step 1: Build & Source the Workspace
 ```bash
 bld
-```
-*(or `colcon build --symlink-install`)*
-
-### Step 2: Source the Workspace
-```bash
 sros
 ```
-*(or `source install/setup.bash`)*
 
-
-### Step 3: Launch Nodes & Simulation
-
-#### Launch Rover in Mars Yard Simulation (Gazebo + Sensors):
+### Step 2: Launch Simulation, World, or New GUI
 ```bash
-ros2 launch my_robot_description gazebo.launch.py
-```
+# Interactive world selector + MarsRover1 + New Control Station GUI:
+bash scripts/launch_sim.sh
 
-#### Launch RViz Visualization:
-```bash
-ros2 launch my_robot_description rviz_only.launch.py
-```
-
-#### Launch Perception (Terrain Geometry):
-```bash
-ros2 launch terrain_geometry terrain.launch.py use_sim_time:=true
-```
-
-#### Launch SLAM & State Estimation (EKF + RTAB-Map):
-```bash
-ros2 launch rover_slam slam_bringup.launch.py use_sim_time:=true launch_static_tf:=false
-```
-
-#### Drive the Rover (Keyboard Teleoperation):
-```bash
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
+# Or launch world + spawn MarsRover1 + open New GUI separately:
+bash scripts/launch_world.sh
+bash scripts/spawn_rover.sh --mode prod
+bash scripts/launch_new_gui.sh --rover --auto-connect
 ```
 
 ---
 
-## 🪟 4. Opening Additional Terminals inside the Running Container
-
-To run multiple ROS 2 nodes simultaneously in separate terminal windows, open a new terminal on your laptop, navigate to the `docker/` folder, and run:
+## 🪟 5. Opening Additional Terminals inside the Running Container
 
 ```bash
-cd ~/Desktop/MESEKET/Autonmous-27/Autonmous_Ws/docker
-./enter_docker.sh
+bash scripts/enter_docker.sh
+# (Or for the one-shot compose.gui.yaml container: bash scripts/enter_gui_docker.sh)
 ```
-
-This immediately connects you to the existing running container!
 
 ---
 
-## 📁 5. How This Docker Setup Works
+## 🤖 6. Deploying on the Jetson Orin Nano (`autonomous27:jazzy`)
 
-1. **`Dockerfile`**: Builds the custom environment on top of `ros:jazzy-desktop-full`. Installs Nav2, RTAB-Map, Robot Localization, Gazebo (`ros_gz`), OpenCV, PCL tools, and Python dependencies.
-2. **`docker-compose.yml`**: Defines runtime parameters:
-   - **`network_mode: host`**: Uses host network so ROS 2 DDS topics are shared across host, container, and external devices (like Jetson Orin Nano).
-   - **`volumes: - ..:/workspace:rw`**: Bind-mounts the root workspace directory into `/workspace`. Code edits on your host editor (VS Code, etc.) appear inside the container instantly.
-   - **`volumes: - /workspace/build`, `install`, `log`**: Anonymous volumes that keep compiled binaries inside Docker storage, keeping your host Git repo 100% clean.
-   - **`DISPLAY` & `/tmp/.X11-unix`**: Shares the host X11 display socket so RViz2 and Gazebo windows open directly on your monitor.
-   - **`/dev/dri` & `NVIDIA_*`**: Passes GPU graphics hardware acceleration directly into the container.
-3. **`run_docker.sh`**: Grants X11 window permissions (`xhost +local:root`) and boots the container interactively.
+On the Jetson Orin Nano (ARM64), build and run **`autonomous27:jazzy`** only (never `Dockerfile.gui`):
+
+### Step 1: Build `autonomous27:jazzy` on the Jetson
+```bash
+cd ~/Autonmous-27/Autonmous_Ws
+docker build -t autonomous27:jazzy -f docker/Dockerfile .
+```
+
+### Step 2: Run Headless Container on the Jetson
+Use `--network host` and `--ipc host`, set a team `ROS_DOMAIN_ID` (e.g. `42`) and `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`, and pass through hardware devices (cameras, CAN/serial):
+
+```bash
+docker run -it --rm \
+  --name jetson_rover \
+  --network host \
+  --ipc host \
+  --privileged \
+  -e ROS_DOMAIN_ID=42 \
+  -e RMW_IMPLEMENTATION=rmw_fastrtps_cpp \
+  -v ~/Autonmous-27/Autonmous_Ws:/workspace:rw \
+  -v /dev:/dev \
+  autonomous27:jazzy bash
+```
+*(Add `--runtime nvidia` if using NVIDIA L4T container runtime on JetPack.)*
+
+### Step 3: Build & Start the Rover Stack Inside the Jetson Container
+```bash
+colcon build --symlink-install
+source install/setup.bash
+
+# Launch hardware drivers / SLAM / Perception / Nav2 (no Gazebo on Jetson)
+bash scripts/launch_slam.sh --mode prod --use-sim-time false
+bash scripts/launch_perception.sh --mode prod
+bash scripts/launch_planning.sh --mode prod
+```
+
+---
+
+## 📡 7. How the Laptop GUI Talks to the Jetson ROS 2 Stack
+
+Because both containers use **`network_mode: host`**, ROS 2 FastDDS talks directly over the shared rover Wi-Fi / Ethernet LAN with no port forwarding needed:
+
+1. **Put both Laptop and Jetson on the same subnet** (e.g. `192.168.10.x`).
+2. **Match `ROS_DOMAIN_ID` and `RMW_IMPLEMENTATION` on both machines:**
+   - Jetson: `ROS_DOMAIN_ID=42`, `RMW_IMPLEMENTATION=rmw_fastrtps_cpp`
+   - Laptop (`autonomous27:gui`):
+     ```bash
+     ROS_DOMAIN_ID=42 bash scripts/run_docker.sh
+     ```
+3. **Allow FastDDS discovery traffic (UDP ports `7400-7500` / multicast)** if Ubuntu firewall (`ufw`) is enabled:
+   ```bash
+   sudo ufw allow proto udp from 192.168.10.0/24 port 7400:7500
+   ```
+4. **Verify discovery inside the laptop container before driving:**
+   ```bash
+   ros2 topic list
+   ros2 topic hz /imu/data
+   ```
+5. **Launch the New Control Station GUI in Hardware mode** (from inside the laptop container):
+   ```bash
+   bash scripts/launch_new_gui.sh --rover --profile hardware
+   ```
+   - Click **CONNECT ROS 2** -> telemetry (`/odometry/filtered`, `/imu/data`, `/wheel/ticks`, `/map`, `/plan`, cameras) streams live from the Jetson (`use_sim_time:=false`).
+   - *(Note: If the operator laptop runs **Ubuntu 24.04 with native ROS 2 Jazzy**, you can skip Docker on the laptop and run `ROS_DOMAIN_ID=42 RMW_IMPLEMENTATION=rmw_fastrtps_cpp python3 GUI/control_station.py --rover --profile hardware` directly.)*
+
+---
+
+## 📁 8. How This Docker Setup Works
+
+1. **`Dockerfile` (`autonomous27:jazzy`)**: Builds the ROS 2 Jazzy base with Nav2, RTAB-Map, Robot Localization, Gazebo (`ros_gz`), OpenCV, PCL tools, and Python dependencies (used on **Jetson** and as the base layer on laptops).
+2. **`Dockerfile.gui` (`autonomous27:gui`)**: Adds `PySide6`, `pygame`, and `vtk` on top of `autonomous27:jazzy` without modifying the Jetson image.
+3. **`docker-compose.yml`**: Runs `autonomous27:gui` with `network_mode: host`, `ipc: host`, X11 display forwarding, GPU access, `Autonmous_Ws` mounted at `/workspace`, and host `GUI/` mounted read-only at `/gui`.
+4. **`compose.gui.yaml`**: One-shot standalone GUI + Gazebo + `teleop_guard.py` session (`ROVER_WORLD`, `ROVER_GUI_PROFILE`).

@@ -13,11 +13,22 @@ if ! docker ps >/dev/null 2>&1; then
     fi
 fi
 
-# Find running container by image name or container name
-CONTAINER_ID=$(docker ps -q -f ancestor=autonomous27:jazzy | head -n 1)
+# Find running container by container name or image (autonomous27:gui or autonomous27:jazzy)
+CONTAINER_ID="$(docker ps -q --filter "name=^/autonomous27_container$" | head -n 1)"
+if [ -z "$CONTAINER_ID" ]; then
+    CONTAINER_ID="$(docker ps -q -f ancestor=autonomous27:gui | head -n 1)"
+fi
+if [ -z "$CONTAINER_ID" ]; then
+    CONTAINER_ID="$(docker ps -q -f ancestor=autonomous27:jazzy | head -n 1)"
+fi
 
 if [ -n "$CONTAINER_ID" ]; then
-    docker exec -it "$CONTAINER_ID" bash
+    if [ $# -gt 0 ]; then
+        docker exec -it "$CONTAINER_ID" bash -lc "$*"
+    else
+        docker exec -it "$CONTAINER_ID" bash
+    fi
 else
-    echo "No running autonomous27 container found! Please run ./run_docker.sh first."
+    echo "No running autonomous27 container found! Please run ./run_docker.sh first." >&2
+    exit 1
 fi

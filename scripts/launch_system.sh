@@ -18,19 +18,20 @@ show_menu() {
     echo "========================================================================"
     echo "📁 Workspace: $WORKSPACE_ROOT"
     echo "------------------------------------------------------------------------"
-    echo "  [1] 🪐 Simulation: Mars Yard & Rover (Full / Teleop / World Only)"
+    echo "  [1] 🪐 Simulation: Mars Yard & Rover (Full / New GUI / World Only)"
     echo "  [2] 🧭 SLAM & State Estimation (Production / Standalone / EKF / RTAB)"
     echo "  [3] 👁️  Perception (Production / Standalone / Terrain / ArUco)"
     echo "  [4] 🗺️  Path Planning & Nav2 (Production / Standalone / Bridge)"
     echo "  [5] 🚀 Full System Stack (All nodes in Production sequence)"
-    echo "  [6] 🛑 Clean Restart: Kill all zombie Gazebo, ROS 2 & RViz processes"
-    echo "  [7] 🚪 Exit"
+    echo "  [6] 🎮 New Rover Control Station GUI (World / Map / Controls)"
+    echo "  [7] 🛑 Clean Restart: Kill all zombie Gazebo, ROS 2 & RViz processes"
+    echo "  [8] 🚪 Exit"
     echo "========================================================================"
 }
 
 while true; do
     show_menu
-    read -p "Select module to launch [1-7]: " choice
+    read -p "Select module to launch [1-8]: " choice
     case "$choice" in
         1)
             echo ""
@@ -70,6 +71,11 @@ while true; do
             ;;
         6)
             echo ""
+            bash "$SCRIPT_DIR/launch_new_gui.sh" --rover
+            break
+            ;;
+        7)
+            echo ""
             echo "🛑 Killing zombie Gazebo, Ignition, ROS 2, and RViz processes..."
             pkill -9 -f gazebo 2>/dev/null || true
             pkill -9 -f ign 2>/dev/null || true
@@ -79,15 +85,17 @@ while true; do
             pkill -9 -f parameter_bridge 2>/dev/null || true
             pkill -9 -f robot_state_publisher 2>/dev/null || true
             pkill -9 -f teleop_gui 2>/dev/null || true
+            pkill -9 -f control_station.py 2>/dev/null || true
+            pkill -9 -f teleop_guard.py 2>/dev/null || true
             echo "✅ Cleanup complete."
             read -p "Press [Enter] to return to menu..."
             ;;
-        7)
+        8)
             echo "👋 Exiting."
             exit 0
             ;;
         *)
-            echo "Invalid choice. Please select 1-7."
+            echo "Invalid choice. Please select 1-8."
             sleep 1
             ;;
     esac

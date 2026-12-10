@@ -13,10 +13,19 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 
 
+def _default_gui_dir(control_dir):
+    if os.path.isfile('/gui/control_station.py'):
+        return '/gui'
+    return os.path.abspath(os.path.join(control_dir, '..', '..', '..', 'GUI'))
+
+
 def setup(context):
     control = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ws_root = os.path.dirname(control)
     gui_dir = LaunchConfiguration('gui_dir').perform(context)
     gui_python = LaunchConfiguration('gui_python').perform(context)
+    gui_profile = LaunchConfiguration('gui_profile').perform(context)
+    world = LaunchConfiguration('world').perform(context)
     entry = os.path.join(gui_dir, 'control_station.py')
     if not os.path.isfile(entry):
         raise ValueError('gui_dir must contain the existing GUI control_station.py')
@@ -25,11 +34,28 @@ def setup(context):
     share = get_package_share_directory('my_robot_description')
     guard = ExecuteProcess(cmd=[sys.executable, os.path.join(control, 'scripts', 'teleop_guard.py')],
                            output='screen')
-    gui = ExecuteProcess(cmd=[gui_python, entry, '--gazebo-teleop'], cwd=gui_dir, output='screen')
+    gui_cmd = [gui_python, entry]
+    if gui_profile == 'gazebo-teleop':
+        gui_cmd.append('--gazebo-teleop')
+    else:
+        gui_cmd.extend(['--rover', '--profile', gui_profile])
+    if world:
+        gui_cmd.extend(['--world', world])
+    gui = ExecuteProcess(
+        cmd=gui_cmd,
+        cwd=gui_dir,
+        additional_env={'ROVER_WS_DIR': ws_root},
+        output='screen',
+    )
+    is_full_sim = gui_profile == 'full-sim'
     return [
         IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'gazebo.launch.py')),
-            launch_arguments={'world': LaunchConfiguration('world'), 'publish_map_tf': 'true',
-                              'bridge_sim_tf': 'true', 'publish_camera_tf': 'false'}.items()),
+            launch_arguments={
+                'world': LaunchConfiguration('world'),
+                'publish_map_tf': 'false' if is_full_sim else 'true',
+                'bridge_sim_tf': 'false' if is_full_sim else 'true',
+                'publish_camera_tf': 'false',
+            }.items()),
         RegisterEventHandler(OnProcessExit(target_action=guard,
             on_exit=[EmitEvent(event=Shutdown(reason='Teleop guard exited'))])),
         RegisterEventHandler(OnProcessExit(target_action=gui,
@@ -39,13 +65,14 @@ def setup(context):
 
 
 def generate_launch_description():
-    # Typical layout: MESEKET/Autonmous-27/Autonmous_Ws/Control and MESEKET/GUI.
+    # Typical layout: SHAKHR/Autonmous-27/Autonmous_Ws/Control and SHAKHR/GUI (or /gui in Docker).
     control = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    gui_dir = os.path.abspath(os.path.join(control, '..', '..', '..', 'GUI'))
+    gui_dir = _default_gui_dir(control)
     venv = os.path.join(gui_dir, '.venv', 'bin', 'python')
     return LaunchDescription([
         DeclareLaunchArgument('gui_dir', default_value=gui_dir),
         DeclareLaunchArgument('gui_python', default_value=venv if os.path.isfile(venv) else sys.executable),
+        DeclareLaunchArgument('gui_profile', default_value='gazebo-teleop'),
         DeclareLaunchArgument('world', default_value='empty_with_sensors.sdf'),
         OpaqueFunction(function=setup),
     ])
