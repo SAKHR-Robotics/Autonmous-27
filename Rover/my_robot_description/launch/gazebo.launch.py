@@ -22,6 +22,7 @@ from launch.actions import (
     Shutdown,
     TimerAction,
 )
+from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -154,6 +155,7 @@ def launch_setup(context, *args, **kwargs):
     gazebo_gui = ExecuteProcess(
         cmd=[*gazebo_env, 'gz', 'sim', '-g'],
         name='gazebo_gui',
+        condition=IfCondition(LaunchConfiguration('gui')),
         additional_env=gazebo_environment,
         output='screen',
     )
@@ -284,6 +286,10 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
+        DeclareLaunchArgument(
+            'gui', default_value='true', choices=['true', 'false'],
+            description='Open Gazebo GUI; false runs only the simulation server'
+        ),
         world_arg,
         publish_map_tf_arg,
         publish_camera_tf_arg,

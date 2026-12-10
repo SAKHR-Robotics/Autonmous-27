@@ -4,6 +4,59 @@ This directory contains the Docker configuration for running the **Autonomous Ro
 
 ---
 
+## Current step: validate MarsRover1 from inside Docker
+
+The existing container uses Jazzy/Harmonic. Enter it from the host, from
+`Autonmous_Ws`:
+
+```bash
+bash scripts/enter_docker.sh
+```
+
+If no container is running, use `bash scripts/run_docker.sh` instead.
+Inside the container, build only the rover and world packages, source the
+container overlay, and start the empty-world baseline:
+
+```bash
+cd /workspace
+bldpkg my_robot_description worlds
+sros
+bash scripts/launch_sim.sh --mode validate
+```
+
+This mode starts Gazebo, MarsRover1, sensor bridges, and standalone TF. It does
+not open the Control Station or launch SLAM/navigation. Add `--headless` to run
+without the Gazebo window. The default world is `empty_with_sensors.sdf`, which
+currently includes colored camera test objects. Stop with Ctrl+C.
+
+In a second host terminal, enter the same container and inspect the streams:
+
+```bash
+bash scripts/enter_docker.sh
+```
+
+Then inside that terminal:
+
+```bash
+sros
+ros2 topic echo /joint_states_gz --once
+ros2 topic echo /imu/data --once
+ros2 topic hz /camera/image_raw
+```
+
+The GUI and simulator must use the same ROS domain and Gazebo partition when
+operating together. `ROVER_INSTALL_DIR=/absolute/install/path` can select a
+separate build overlay for `launch_sim.sh`; otherwise it prefers
+`/root/ros_build/install`. Host Humble build outputs are not the container build.
+
+Hall encoder feedback for steering will be exposed as measured joint angles;
+hardware conversion requires a known zero/reference and counts per revolution.
+The planned ZED2i work targets ROS topics, message types, calibration, timestamps,
+and frame conventions for perception deployment. The current camera remains a
+generic RGB-D simulation until that separate step is implemented and checked.
+
+---
+
 ## 🐳 1. Two Layered Images: Jetson Orin Nano vs. Operator Laptop
 
 | Machine | Image | Dockerfile | What runs inside |
