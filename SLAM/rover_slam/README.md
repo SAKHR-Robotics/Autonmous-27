@@ -1,25 +1,47 @@
 # rover_slam running guide
 
+**Read [SLAM/info.md](../info.md) first** for the consolidated specification,
+architecture, topics/publishers/subscribers, QoS/TF, launch defaults, required
+mocks, current readiness and the complete Docker-to-RViz procedure. This guide
+retains focused usage examples. The fusion default is unchanged; localization
+accuracy and full clock-reset recovery remain unresolved.
+
 Target: **Linux, Ubuntu 24.04, ROS 2 Jazzy**. Run commands from the workspace
-root (`Autonmous-27`), not from this package directory. Source ROS and the
+root (`Autonmous_Ws`), not from this package directory. Source ROS and the
 workspace overlay in every terminal. See [the work record](../SLAMImprovments.md)
 for verification evidence and pending checks.
+The [current staged review](../VALIDATION.md) supersedes historical verification
+claims. The coordinated Rover description now leaves `base_link` unparented
+for EKF TF and publishes `base_link -> base_footprint`. Sensor startup passes
+are separate from the pending trajectory/map accuracy gates.
 
 ## 1. Build and understand the inputs
 
+For the prescribed unchanged Docker image, use [the isolated review commands](../VALIDATION.md)
+and its installed dependencies. The `rosdep` step below is for separately
+provisioning a deployment environment, not for altering the validation image.
+
 ```bash
 source /opt/ros/jazzy/setup.bash
-rosdep install --from-paths SLAM/rover_slam testing/SLAM/slam_test_tools \
+rosdep install --from-paths SLAM/rover_slam \
   --ignore-src -r -y
 colcon build --symlink-install \
-  --base-paths SLAM/rover_slam testing/SLAM/slam_test_tools \
-  --packages-select rover_slam slam_test_tools
+  --base-paths SLAM/rover_slam --packages-select rover_slam
 source install/setup.bash
 ```
 
 Gazebo workflows also require the existing `my_robot_description`, world assets
 and ros_gz installation. Perception/navigation workflows require their packages
 already built and sourced. The minimal command above does not build them.
+Production does not require test packages. For optional helpers and the
+Rover-dependent optical regression, also build:
+
+```bash
+colcon build --symlink-install --base-paths SLAM/rover_slam \
+  Rover/my_robot_description testing/mocks/slam/slam_mock_tools \
+  testing/benchmarking/slam/slam_test_tools
+source install/setup.bash
+```
 
 | Input | Type / requirement |
 | --- | --- |
@@ -44,6 +66,83 @@ while RTAB-Map runs. One `/clock` bridge serves every simulated module.
 
 ## 2. Run SLAM alone with Gazebo and testing helpers
 
+### Standalone local test without Gazebo
+
+Use this to test the **real encoder converter, slip filter and EKF** without
+Rover hardware, Gazebo, Perception or planning. The required dependency mocks
+are started together by `local_mocked.launch.py`; do not launch them again.
+
+| Component | Role and interfaces |
+| --- | --- |
+| Shared `pathplanner_mock_tools/mock_rover_sim` | Kinematic dependency fixture; publishes isolated truth `/testing/slam/truth` and wheel sides `/testing/slam/side_joints`. Mock TF is disabled. |
+| `slam_mock_tools/rover_sensor_adapter` | Converts those inputs into four-wheel `/joint_states` and `/imu/data`; supports deliberate IMU/wheel loss. It publishes neither localization nor TF. |
+| Real `rover_slam` stages | Converter produces `/wheel/odom_raw`; slip filter produces `/wheel/odom_filtered`; EKF alone produces `/odometry/filtered` and `odom -> base_link`. |
+| `slam_test_tools/local_estimator_probe` | Test observer and command source, not a sensor mock. Runs stationary, straight, turn, IMU loss/recovery and wheel loss/recovery phases and writes results. |
+
+Run the commands below **inside the existing `autonomous27:jazzy` Docker
+environment**, with the workspace mounted at `/workspace` and a writable
+artifact directory at `/validation`. Container creation/entry commands are in
+[the Docker validation record](../VALIDATION.md#reproduction-commands-and-shutdown).
+Use the same isolated `ROS_DOMAIN_ID` in every terminal, with no other sensor
+or localization publishers. This profile uses wall time; it needs no `/clock`.
+
+Build once in the container (the shared mock requires `terrain_geometry_msgs`):
+
+```bash
+source /opt/ros/jazzy/setup.bash
+mkdir -p /validation/slam-alone/results
+colcon --log-base /validation/slam-alone/log build --symlink-install \
+  --base-paths /workspace/SLAM/rover_slam \
+  /workspace/Perception/terrain_geometry_msgs \
+  /workspace/testing/mocks/pathplanning/pathplanner_mock_tools \
+  /workspace/testing/mocks/slam/slam_mock_tools \
+  /workspace/testing/benchmarking/slam/slam_test_tools \
+  --build-base /validation/slam-alone/build \
+  --install-base /validation/slam-alone/install
+```
+
+In **each** container terminal, first source ROS and this overlay:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source /validation/slam-alone/install/setup.bash
+export ROS_DOMAIN_ID=88
+```
+
+Terminal A starts the two required mocks and real local estimation:
+
+```bash
+ros2 launch slam_test_tools local_mocked.launch.py
+```
+
+Terminal B runs the bounded test (about 18 seconds after initialization):
+
+```bash
+ros2 run slam_test_tools local_estimator_probe \
+  --output /validation/slam-alone/results/local-run.json
+```
+
+Optional terminal C displays the real EKF output:
+
+```bash
+ros2 launch rover_slam rviz.launch.py use_sim_time:=false rviz_view:=local \
+  raw_odom_topic:=/wheel/odom_raw
+```
+
+Expected: eight input/loss/recovery contracts pass; wheel output stops during
+wheel loss and resumes after recovery; IMU loss produces degraded diagnostics.
+A nonzero probe exit or false contract is a failure. Successful exit proves
+these contracts, **not physical localization accuracy**. The unchanged
+production EKF still shows the documented nominal turn drift. This synthetic
+fixture shares its sensor/truth model and supplies no RGB-D or CameraInfo;
+RTAB-Map, map accuracy and loop closure are not tested here.
+
+On interruption, stop B first, then C and A with Ctrl+C. Stop only your own
+launches. The probe sends zero command on exit; the shared rover has a command
+timeout. Results stay outside source packages.
+
+### Full SLAM with Gazebo sensors
+
 These terminals run real SLAM without running real Perception or navigation.
 Gazebo supplies its sensors and wheel odometry; a landmark is optional.
 A textured RGB-D scene is necessary for meaningful mapping. A constant fake
@@ -55,6 +154,7 @@ marker or the stationary Perception image fixture cannot validate moving SLAM.
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
 ros2 launch my_robot_description gazebo.launch.py \
+  'world:=final_world_R&A.world' \
   bridge_sim_tf:=false publish_map_tf:=false publish_camera_tf:=false
 ```
 
@@ -73,6 +173,15 @@ ros2 launch slam_test_tools test_slam_standalone.launch.py \
 This wrapper starts the production master and global RViz. Both mocks are
 **off**. It requires the external simulator; it is not a complete synthetic
 SLAM tester. For EKF-only observation, add `launch_rtabmap:=false rviz_view:=local`.
+No mocks are required for this baseline: Gazebo replaces the missing physical
+sensor dependencies. Leave `launch_aruco_stub:=false` and
+`launch_costmap_stub:=false`. The legacy ArUco fixture publishes a singular,
+zero-stamped landmark on `/perception/landmark_detection`, whereas production
+expects `LandmarkDetections` on `/perception/landmark_detections`; it cannot
+validate that interface or replace camera/depth inputs. The costmap stub is
+also an optional smoke fixture, not a mapping dependency. `image_gate` is only
+needed for deliberate real-camera input loss injection, not normal standalone
+operation. There is currently no complete mock-only RGB-D mapping setup.
 Without testing orchestration, run the production equivalent directly:
 
 ```bash
@@ -118,7 +227,7 @@ Run each diagnostic command independently; stop streaming `hz`/`tf2_echo`
 with Ctrl+C before starting the next. For initial input diagnosis, inspect `/imu/data` and camera headers, their
 publisher QoS, and TF at those timestamps. A published map/odom message alone
 does not prove accurate localization. Detailed testers/referees/benchmarks are
-owned by the separate testing work; see [testing package guide](../../testing/SLAM/slam_test_tools/README.md).
+owned by the separate testing work; see [testing package guide](../../testing/benchmarking/slam/slam_test_tools/README.md).
 
 ## 3. Run independent stages or physical sensors
 
@@ -164,6 +273,8 @@ color, aligned depth and point-cloud topics to the interfaces above. Check the
 actual topic list and supported stream profiles on the installed driver/device.
 D435 has no IMU: this helper does not supply `/imu/data`; an external calibrated
 IMU is required. Its raw camera TF still needs a measured base-to-camera mount.
+The unchanged validation image lacks `realsense2_camera`; physical-camera
+startup is blocked there, even though the helper's launch arguments expand.
 Do not enable generic SLAM mount/optical fallbacks alongside the driver's TF.
 
 In `slip.yaml`, `imu_includes_gravity: true` assumes standard specific force.
@@ -184,7 +295,7 @@ ros2 launch rover_slam slam_bringup.launch.py use_sim_time:=true \
   odom_topic:=/odom launch_encoder:=false launch_costmap:=false launch_rviz:=true
 
 # Terminal B: real Perception; enable its native RTAB-Map adapter explicitly.
-ros2 launch terrain_geometry perception_system.launch.py use_sim_time:=true \
+ros2 launch perception_bringup perception.launch.py use_sim_time:=true \
   launch_landmark_adapter:=true launch_marker_mapping:=true
 
 # Terminal C: existing navigation entry point; starts the obstacle bridge too.
@@ -254,7 +365,7 @@ Pure/static checks and ROS-dependent regressions:
 ```bash
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
-python3 -m pytest SLAM/rover_slam/test testing/SLAM/slam_test_tools/test -q
+python3 -m pytest SLAM/rover_slam/test testing/benchmarking/slam/slam_test_tools/test -q
 bash -n scripts/launch_slam.sh
 ```
 

@@ -95,7 +95,7 @@ case "$TARGET" in
             ros2 launch my_robot_description gazebo_with_teleop.launch.py \
                 world:="$WORLD" \
                 publish_map_tf:=true \
-                publish_camera_tf:=true \
+                publish_camera_tf:=false \
                 bridge_sim_tf:=true
         else
             echo "🚀 Launching Rover Simulation in PRODUCTION mode (Clean TF for EKF/SLAM)..."

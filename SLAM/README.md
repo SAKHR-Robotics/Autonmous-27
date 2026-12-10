@@ -1,8 +1,16 @@
 # SLAM — ROS 2 Jazzy / Ubuntu 24.04
 
-Start with [the running guide](rover_slam/README.md). It covers standalone
-Gazebo, hardware, each processing stage, testing helpers and whole-system use.
+**Start with [info.md](info.md)**: the consolidated module specification and
+operating guide. It contains architecture/flowcharts, publishers/subscribers,
+types/QoS, TF/clock ownership, launch options, required mocks, Docker/Gazebo/RViz
+steps, test commands and explicit failed/blocked/pending work. Agents should read
+it before routine work and update it alongside interface/behavior changes.
+
+[The running guide](rover_slam/README.md) provides additional usage examples for
+standalone Gazebo, hardware, individual stages and whole-system use.
 Implementation status and remaining checks: [SLAMImprovments.md](SLAMImprovments.md).
+Current launch inventory, staged review and Docker evidence:
+[VALIDATION.md](VALIDATION.md).
 
 ## What runs here
 
@@ -29,14 +37,33 @@ marker landmarks are not automatically surveyed global-position fixes.
 | --- | --- |
 | `rover_slam/rover_slam/` | Encoder processing, pure wheel math, slip assessment |
 | `rover_slam/launch/` | Independent stages, production master, optional sensor driver/TF/RViz |
-| `rover_slam/config/` | Measured profiles, EKF/RTAB-Map settings, optional costmap, RViz views |
-| `../testing/SLAM/slam_test_tools/` | Explicit mocks, EKF evaluation helper, test wrapper and regressions |
+| `rover_slam/config/` | Geometry profiles, EKF/RTAB-Map settings, optional costmap, RViz views |
+| `../testing/mocks/slam/slam_mock_tools/` | Dependency sensor adapter, RGB loss gate, landmark/obstacle smoke fixtures |
+| `../testing/benchmarking/slam/slam_test_tools/` | EKF monitor, wrappers, compatibility adapters and regressions |
 
 Production starts no synthetic inputs or artificial map/odom localization.
 The retained `ekf_validator.launch.py` is an explicit compatibility entry point
 into the testing package; the master never starts it.
 
 ## Quick start with an already running Gazebo rover
+
+To test SLAM without real Perception or planning, choose one setup:
+
+| Test | Dependencies to run | What it covers |
+| --- | --- | --- |
+| Local estimation without Gazebo | Shared `pathplanner_mock_tools/mock_rover_sim` + `slam_mock_tools/rover_sensor_adapter`; both started by `slam_test_tools/local_mocked.launch.py` | Real encoder converter, slip filter and EKF; motion and IMU/wheel loss/recovery |
+| Full SLAM with Gazebo | Existing Rover/world launch supplies wheels, IMU, RGB-D, CameraInfo, clock and sensor TF; no mocks required | Real local estimation and RTAB-Map mapping |
+
+The local mocked setup does **not** supply camera/depth data and cannot test
+RTAB-Map mapping. Do not start an artificial localization/TF publisher, ArUco
+stub or costmap stub for either baseline. See the
+[standalone test commands and mock responsibilities](rover_slam/README.md#standalone-local-test-without-gazebo)
+before starting a test.
+
+The reviewed Rover description leaves `base_link` as the root for the EKF and
+places `base_footprint` below it. Start the selected `final_world_R&A.world`
+with all three optional Rover TF publishers disabled; see
+[VALIDATION.md](VALIDATION.md) for evidence and remaining accuracy gates.
 
 From the workspace root in a sourced terminal:
 
@@ -51,6 +78,12 @@ explains the terminal sequence and expected outputs.
 
 ## Changes and limits
 
+The production fusion default remains unchanged. Turning drift, remaining
+Gazebo localization error and failed full clock-reset recovery are unresolved.
+The newer PathPlanner stationary-drift report is also tracked in
+[info.md](info.md#1-current-status-and-open-decisions). Contract/startup passes
+do not establish trajectory/map accuracy or real-camera landmark acceptance.
+
 Wheel input is selected explicitly; rates use measurement intervals. Missing
 input stops wheel output rather than becoming a newly stamped zero velocity.
 Slip changes covariance while preserving measured twist. Mapping consumes the
@@ -59,5 +92,5 @@ EKF message and its covariance. Databases survive startup by default.
 Physical geometry, calibration, terrain slip thresholds and supported camera
 profiles require measurement. Planar TF does not establish physical roll/pitch;
 keep Perception's gravity-dependent terrain risk disabled until that is solved.
-Diagnostics are not a motor interlock. See the implementation record for exact
-verification evidence and pending Linux/Gazebo/hardware checks.
+Diagnostics are not a motor interlock. See [the staged review](VALIDATION.md)
+for Docker/Gazebo evidence and remaining accuracy/hardware checks.
