@@ -35,7 +35,7 @@ def generate_launch_description():
             parameters=[{'use_sim_time':ParameterValue(LaunchConfiguration('use_sim_time'),value_type=bool)}],
             name='static_tf_camera_optical_to_gz',
             arguments=['--frame-id','camera_depth_optical_frame',
-                       '--child-frame-id','my_robot/camera_link/camera'],
+                       '--child-frame-id','MarsRover1/camera_link/camera'],
             condition=IfCondition(publish_gazebo_optical_tf)),
 
         # base_link -> camera_link (Only published when standalone=true to avoid colliding with robot_state_publisher)

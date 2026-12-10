@@ -3,7 +3,7 @@
 spawn_rover.launch.py - Spawns the rover model and sets up bridges
 
 This launch file:
-1. Processes the xacro file into URDF
+1. Builds the MarsRover1 simulation URDF from its CAD export
 2. Launches robot_state_publisher with use_sim_time=true
 3. Spawns the robot using spawn_entity (ros_gz_sim create)
 4. Configures the ROS-Gazebo parameter bridges
@@ -18,7 +18,6 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
-from ament_index_python.packages import get_package_share_directory
 
 def launch_setup(context, *args, **kwargs):
     world_arg = LaunchConfiguration('world').perform(context)
@@ -33,18 +32,20 @@ def launch_setup(context, *args, **kwargs):
             match = re.search(r'<world\s+name=["\']([^"\']+)["\']>', world_file.read())
             if match:
                 world_name = match.group(1)
+    elif world_arg == 'empty_with_sensors.sdf':
+        world_name = 'empty'
     elif world_arg.endswith(('.sdf', '.world')):
         world_name = os.path.splitext(os.path.basename(world_arg))[0]
     elif not world_arg:
         world_name = 'marsyard'
 
-    # Build the same test-proven CAD V2 model used by the main Gazebo launch.
-    v2_share = get_package_share_directory('ercmrv01_v2_sim')
-    v2_urdf = os.path.join(v2_share, 'urdf', 'ERCMRV01.SLDASM.urdf')
+    # Build the same test-proven MarsRover1 CAD model used by the main Gazebo launch.
+    model_share = pkg_share
+    model_urdf = os.path.join(model_share, 'urdf', 'MarsRover1.urdf')
     model_builder = runpy.run_path(
-        os.path.join(v2_share, 'launch', 'test_gazebo.launch.py'))
-    robot_description_xml = model_builder['build_test_description'](
-        v2_urdf, v2_share, model_name='my_robot', enable_sensors=True)
+        os.path.join(model_share, 'launch', 'mars_rover1_description.py'))
+    robot_description_xml = model_builder['build_description'](
+        model_urdf, model_share, model_name='MarsRover1', enable_sensors=True)
 
     robot_description = {'robot_description': robot_description_xml}
     
@@ -60,12 +61,12 @@ def launch_setup(context, *args, **kwargs):
         ]
     )
     
-    # Spawn just above the ground; the V2 wheel geometry is about 0.256 m tall.
+    # Spawn just above the ground; the MarsRover1 wheel geometry is about 0.256 m tall.
     spawn_entity = Node(
         package='ros_gz_sim',
         executable='create',
         arguments=[
-            '-name', 'my_robot',
+            '-name', 'MarsRover1',
             '-string', robot_description_xml,
             '-world', world_name,
             '-x', '0.0',
@@ -82,24 +83,24 @@ def launch_setup(context, *args, **kwargs):
         '/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
         '/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
         '/imu@sensor_msgs/msg/Imu[gz.msgs.IMU',
-        f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/image@sensor_msgs/msg/Image[gz.msgs.Image',
-        f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
-        f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
-        f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked',
-        f'/world/{world_name}/model/my_robot/joint_state@sensor_msgs/msg/JointState[gz.msgs.Model',
+        f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/image@sensor_msgs/msg/Image[gz.msgs.Image',
+        f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+        f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
+        f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked',
+        f'/world/{world_name}/model/MarsRover1/joint_state@sensor_msgs/msg/JointState[gz.msgs.Model',
     ]
     bridge_remappings = [
         ('/imu', '/imu/data'),
-        (f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/image', '/camera/image_raw'),
-        (f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/camera_info', '/camera/camera_info'),
-        (f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/depth_image', '/camera/depth/image_raw'),
-        (f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/points', '/camera/depth/color/points'),
-        (f'/world/{world_name}/model/my_robot/joint_state', '/joint_states_gz'),
+        (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/image', '/camera/image_raw'),
+        (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/camera_info', '/camera/camera_info'),
+        (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/depth_image', '/camera/depth/image_raw'),
+        (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/points', '/camera/depth/color/points'),
+        (f'/world/{world_name}/model/MarsRover1/joint_state', '/joint_states_gz'),
     ]
 
     if bridge_sim_tf:
-        bridge_arguments.append(f'/model/my_robot/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V')
-        bridge_remappings.append((f'/model/my_robot/tf', '/tf'))
+        bridge_arguments.append(f'/model/MarsRover1/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V')
+        bridge_remappings.append((f'/model/MarsRover1/tf', '/tf'))
 
     # Bridge between Gazebo and ROS 2
     bridge = Node(

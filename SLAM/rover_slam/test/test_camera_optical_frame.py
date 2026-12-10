@@ -12,7 +12,8 @@ import pytest
 pytest.importorskip("launch.actions", reason="ROS 2 launch required")
 from launch import LaunchContext
 from launch_ros.actions import Node
-import xacro
+import runpy
+import xml.etree.ElementTree as ET
 
 from test_static_transforms import load_static_transforms_module, get_node_name
 
@@ -106,7 +107,7 @@ def test_static_transforms_rep103_arguments():
     assert 'static_tf_camera_optical_to_gz' in nodes
     gz_node = nodes['static_tf_camera_optical_to_gz']
     gz_args = [str(a) for a in getattr(gz_node, '_Node__arguments', [])]
-    assert 'my_robot/camera_link/camera' in gz_args
+    assert 'MarsRover1/camera_link/camera' in gz_args
 
 
 def test_launch_urdf_rep103_enhancement():
@@ -116,51 +117,12 @@ def test_launch_urdf_rep103_enhancement():
         'Rover',
         'my_robot_description'
     )
-    xacro_file = os.path.join(rover_dir, 'urdf', 'my_robot.urdf.xacro')
-    assert os.path.exists(xacro_file), f"URDF xacro file not found at {xacro_file}"
-
-    # Process URDF through xacro
-    robot_description_config = xacro.process_file(xacro_file)
-    robot_description_xml = robot_description_config.toxml()
-
-    # Apply the launch script standardization
-    optical_rep103_frames = """
-  <!-- Standard ROS REP-103 Optical Frames (Task: SLAM Fix 4) -->
-  <link name="camera_depth_optical_frame"/>
-  <joint name="camera_depth_optical_joint" type="fixed">
-    <parent link="camera_link"/>
-    <child link="camera_depth_optical_frame"/>
-    <origin xyz="0 0 0" rpy="-1.57079632679 0 -1.57079632679"/>
-  </joint>
-  <link name="camera_color_optical_frame"/>
-  <joint name="camera_color_optical_joint" type="fixed">
-    <parent link="camera_link"/>
-    <child link="camera_color_optical_frame"/>
-    <origin xyz="0 0 0" rpy="-1.57079632679 0 -1.57079632679"/>
-  </joint>
-"""
-    robot_description_xml = re.sub(
-        r'(<joint name="camera_optical_joint"[^>]*>.*?<origin\s+[^>]*?)rpy="[^"]*"',
-        r'\1rpy="-1.57079632679 0 -1.57079632679"',
-        robot_description_xml,
-        flags=re.DOTALL
-    )
-    if '<link name="camera_depth_optical_frame"' not in robot_description_xml:
-        robot_description_xml = robot_description_xml.replace('</robot>', optical_rep103_frames + '\n</robot>')
-
-    # Assertions on enhanced URDF
-    assert '<link name="camera_depth_optical_frame"' in robot_description_xml
-    assert '<link name="camera_color_optical_frame"' in robot_description_xml
-    assert 'rpy="-1.57079632679 0 -1.57079632679"' in robot_description_xml
-
-    # Check joint parent and child links
-    depth_joint_match = re.search(
-        r'<joint name="camera_depth_optical_joint"[^>]*>.*?</joint>',
-        robot_description_xml,
-        re.DOTALL
-    )
-    assert depth_joint_match is not None
-    depth_joint_xml = depth_joint_match.group(0)
-    assert '<parent link="camera_link"' in depth_joint_xml
-    assert '<child link="camera_depth_optical_frame"' in depth_joint_xml
-    assert 'rpy="-1.57079632679 0 -1.57079632679"' in depth_joint_xml
+    builder = runpy.run_path(os.path.join(rover_dir, 'launch', 'mars_rover1_description.py'))
+    description = ET.fromstring(builder['build_description'](
+        os.path.join(rover_dir, 'urdf', 'MarsRover1.urdf'), rover_dir))
+    for color in ('depth', 'color'):
+        joint = description.find(f"joint[@name='camera_{color}_optical_frame_joint']")
+        assert joint.find('parent').get('link') == 'MarsRover1/camera_link/camera'
+        assert joint.find('child').get('link') == f'camera_{color}_optical_frame'
+        assert [float(v) for v in joint.find('origin').get('rpy').split()] == pytest.approx(
+            [-math.pi / 2, 0, -math.pi / 2])

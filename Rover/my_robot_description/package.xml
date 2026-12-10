@@ -3,7 +3,7 @@
 <package format="3">
   <name>my_robot_description</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>MarsRover1 CAD description and Gazebo Harmonic simulation.</description>
   <maintainer email="saif.elden.mahmoud01@gmail.com">saif</maintainer>
   <license>TODO: License declaration</license>
 
@@ -19,7 +19,6 @@
   <exec_depend>ros_gz_bridge</exec_depend>
   <exec_depend>joint_state_publisher</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
-  <exec_depend>ercmrv01_v2_sim</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>

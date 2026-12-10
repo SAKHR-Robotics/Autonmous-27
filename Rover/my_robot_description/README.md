@@ -1,108 +1,78 @@
-# Robot Description & Simulation (`my_robot_description`)
+# MarsRover1
 
-ROS 2 Jazzy / Gazebo Harmonic description and simulation package for the ERCMRV01 CAD V2 rover.
+MarsRover1 is the only rover model in this package. The ROS package name remains
+`my_robot_description` so existing launch entry points keep working. The Gazebo
+entity and URDF robot name are `MarsRover1`.
 
----
+## Model and simulation inventory
 
-## 📌 Overview
+The SolidWorks CAD export has 11 links, 10 joints, and a total declared mass of
+40.073 kg. It contains camera and IMU mounting geometry; Gazebo sensors and drive
+systems are added by `launch/mars_rover1_description.py`.
 
-This package defines the robot kinematics, URDF/Xacro models, sensor transforms, and Gazebo world spawning orchestration:
+| Component | CAD definition | Current simulation |
+| --- | --- | --- |
+| Front camera | One fixed `Camera` link | One generic RGB-D sensor: 640 × 480, configured 30 Hz, 1.5008 rad horizontal field of view, 0.1–10 m clipping range; RGB, depth, camera info, point cloud |
+| IMU | One fixed `IMU` link | One IMU sensor configured at 100 Hz; `/imu/data` |
+| Drive | Four continuous tire joints | Four wheels driven together through Gazebo DiffDrive using `/cmd_vel`; radius 0.128 m, track 0.71044 m |
+| Steering | Four revolute joints, limits ±1.57 rad | Locked at neutral in the generated simulation; no active steering controllers |
+| Wheel feedback | Four tire joints | Joint-state feedback on `/joint_states_gz`; no raw encoder tick publisher |
+| Odometry | No CAD sensor | DiffDrive `/odom`, configured at 50 Hz; model-derived feedback |
 
-- **Robot Model**: the SolidWorks-exported ERCMRV01 V2 model, with four wheels, steering assemblies, RealSense D435i camera, and BNO055 IMU.
-- **Simulation Bridge**: ROS-GZ parameter bridge routing `/cmd_vel`, `/odom`, `/camera/*`, and `/imu/data`.
-- **TF Ownership**: Configured with `bridge_sim_tf:=false` in production so the EKF (`robot_localization`) holds sole transform authority over `odom ➔ base_link`.
+The camera is **not yet a ZED2i stereo simulation**: no separate left/right
+camera pair, stereo baseline, ZED topic interface, or ZED driver is defined.
+The files do not establish a specific IMU hardware make/model. No LiDAR, GPS,
+magnetometer sensor, arm, drill, or hardware motor driver is defined here.
+Configured sensor rates have not been measured during this cleanup.
 
-The simulation description adds a `base_link` adapter that rotates CAD forward
-(`-Y`) into ROS forward (`+X`), and a `base_footprint` about 0.446 m below the
-CAD root. CAD sensor mounts remain attached to the chassis. Gazebo odometry uses
-`base_link` as its child frame, and the IMU reports `imu_link`. In the current
-skid-steer simulation, steering pivots are held at neutral while the four tire
-joints are driven; the CAD source URDF retains the bounded steering joints.
-Only one bridge publishes `/imu/data`. Leave
-`publish_map_tf`, `publish_camera_tf` and `bridge_sim_tf` false with real SLAM.
-The selected validation world is `final_world_R&A.world`; quote its launch
-argument, for example `'world:=final_world_R&A.world'`.
-See [SLAM validation evidence](../../SLAM/VALIDATION.md) for remaining gates.
+## Files
 
----
+- `urdf/MarsRover1.urdf`: CAD mechanics; names/mesh URIs updated for this package.
+- `urdf/MarsRover1.csv`: retained SolidWorks export metadata.
+- `meshes/`: CAD component meshes; `meshes/sim/` contains lighter Gazebo visuals.
+- `launch/mars_rover1_description.py`: adds sensors, ROS frames, simplified
+  collisions, and differential drive without changing the CAD joint settings.
+- `launch/gazebo.launch.py`: starts a world, spawns MarsRover1, publishes its
+  transforms, and bridges sensor/control topics.
 
-## 🧪 Standalone Testing Guide (World + Rover + Teleop)
+The generated description corrects the zero CAD IMU inertia using an
+approximation, rotates CAD forward (-Y) to ROS forward (+X), fixes steering,
+and uses simplified chassis/wheel collisions. Camera/IMU mounting orientation,
+contact stability, motion, and sensor output still require live validation.
+The original chassis STL is an optional local CAD asset; the tracked
+`meshes/sim/Rover.STL` supplies the simulation chassis visual.
 
-Test rover spawning, physics simulation, sensor data streams, and manual driving in isolation:
+## Build and launch
 
-### Method A: Interactive Launcher (Recommended)
+Run in the project's **ROS 2 Jazzy / Gazebo Harmonic environment**, from the
+`Autonmous-27` directory. A host with only Humble is not the intended environment.
+
 ```bash
-bash scripts/launch_sim.sh
-# Select Option 1 for SLAM-compatible mode (bridge_sim_tf:=false)
-# Select Option 2 for Standalone Teleop mode (bridge_sim_tf:=true, publish_map_tf:=true)
-```
-
----
-
-### Method B: Manual Step-by-Step Terminal Playbook
-
-#### Step 1: Launch Mars Yard World & Spawn Rover
-Open Terminal 1:
-```bash
+source /opt/ros/jazzy/setup.bash
+colcon build --base-paths Autonmous_Ws/Rover/my_robot_description Autonmous_Ws/worlds --packages-select my_robot_description worlds
 source install/setup.bash
-
-# Standalone Teleop without SLAM:
-ros2 launch my_robot_description gazebo.launch.py publish_map_tf:=true bridge_sim_tf:=true
-
-# Or with custom world (e.g., empty world with sensors):
-ros2 launch my_robot_description gazebo.launch.py world:=empty_with_sensors.sdf publish_map_tf:=true bridge_sim_tf:=true
+ros2 launch my_robot_description gazebo.launch.py world:=empty_with_sensors.sdf bridge_sim_tf:=true
 ```
 
-#### Step 2: Launch Teleoperation GUI
-Open Terminal 2:
-```bash
-source install/setup.bash
-ros2 run my_robot_description teleop_gui.py
-```
-*(Provides interactive forward/reverse, turning sliders, and emergency stop buttons).*
-
-#### Step 3: Sensor Verification
-Open Terminal 3 to verify live sensor outputs as you drive:
+For the existing terrain world containing rocks and ArUco markers:
 
 ```bash
-# 1. Verify IMU publishes at 100 Hz
-ros2 topic hz /imu/data
-
-# 2. Verify RealSense RGB image stream
-ros2 topic hz /camera/color/image_raw
-
-# 3. Verify RealSense 3D point cloud stream
-ros2 topic hz /camera/depth/color/points
-
-# 4. Verify cmd_vel responsiveness
-ros2 topic echo /cmd_vel
+ros2 launch my_robot_description gazebo.launch.py 'world:=final_world_R&A.world' bridge_sim_tf:=true
 ```
 
-#### Step 4: Model Inspection in RViz2
-To visualize kinematics and URDF frames without Gazebo physics:
+For an already running empty world, spawn the rover without starting another
+Gazebo instance:
+
 ```bash
-ros2 launch my_robot_description display.launch.py
+ros2 launch my_robot_description spawn_rover.launch.py world:=empty bridge_sim_tf:=true
 ```
 
----
+Leave `bridge_sim_tf:=false` when an EKF owns `odom -> base_link`.
+Rebuild after this cleanup; previously installed copies can retain obsolete
+model files and package entries. The separate legacy model package and primitive
+Xacro rover were removed from source. World consolidation and making the external
+GUI the default are the next stages.
 
-## ⚙️ Topic Contract
-
-| Topic Name | Type | Direction | Purpose |
-| :--- | :--- | :--- | :--- |
-| `/cmd_vel` | `geometry_msgs/msg/Twist` | Input | Motor velocity requests (linear $x$, angular $z$) |
-| `/camera/color/image_raw` | `sensor_msgs/msg/Image` | Output | 640x480 RGB camera stream |
-| `/camera/depth/color/points` | `sensor_msgs/msg/PointCloud2` | Output | RealSense 3D depth point cloud |
-| `/imu/data` | `sensor_msgs/msg/Imu` | Output | 100 Hz linear acceleration & angular velocity |
-| `/odom` | `nav_msgs/msg/Odometry` | Output | Wheel-integrated odometry, not independent Gazebo entity truth |
-| `/tf` | `tf2_msgs/msg/TFMessage` | Output | Robot joint and body link transforms |
-
----
-
-## 📐 Kinematic & Physical Specifications
-
-- **Wheel Track**: $0.71044\text{ m}$ between left/right tire centers (from exported joint origins and mesh centers).
-- **Wheelbase**: approximately $0.829\text{ m}$ between front/rear tire centers.
-- **Wheel Size**: approximately $0.256\text{ m}$ diameter and $0.122\text{ m}$ width; simulation radius is $0.128\text{ m}$.
-- **Drive Configuration**: 4-wheel skid-steer (differential drive plugin).
-- **Camera and IMU Mounts**: CAD-exported fixed mount poses; verify their optical orientation against the physical assembly before using sensor data for navigation.
+The existing external GUI entry point is
+`bash Autonmous_Ws/Control/scripts/run_gui_docker.sh` from `Autonmous-27`;
+its container build now obtains the model from this single package.
