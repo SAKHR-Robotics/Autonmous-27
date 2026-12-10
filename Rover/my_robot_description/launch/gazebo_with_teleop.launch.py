@@ -17,7 +17,7 @@ def generate_launch_description():
 
     world_arg = DeclareLaunchArgument(
         'world',
-        default_value='world_Rotated_Aruco.world',
+        default_value='empty_with_sensors.sdf',
         description='World file or path to load in simulation'
     )
 

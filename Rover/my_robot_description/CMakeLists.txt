@@ -26,6 +26,8 @@ endif()
 # Install directories
 install(DIRECTORY
   urdf
+  meshes
+  config
   launch
   rviz
   worlds

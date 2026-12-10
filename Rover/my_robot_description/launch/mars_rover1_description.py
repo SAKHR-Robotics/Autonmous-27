@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the URDF V2 CAD model in Gazebo Harmonic for a skid-steer test.
+"""Build the MarsRover1 Gazebo description from its CAD export.
 
 The source URDF is not altered at launch time. This test-only model pins the
 steering pivots at zero and replaces detailed collision meshes with simple
@@ -10,14 +10,9 @@ import os
 import glob
 import xml.etree.ElementTree as ET
 
-from ament_index_python.packages import get_package_share_directory
-from launch import LaunchDescription
-from launch.actions import ExecuteProcess, TimerAction
-from launch_ros.actions import Node
 
-
-PACKAGE_NAME = 'ercmrv01_v2_sim'
-MODEL_NAME = 'ercmrv01_v2_test'
+PACKAGE_NAME = 'my_robot_description'
+MODEL_NAME = 'MarsRover1'
 
 
 def _child(parent, tag, **attributes):
@@ -35,8 +30,8 @@ def gazebo_system_plugin_path():
     return os.pathsep.join(filter(None, paths))
 
 
-def build_test_description(
-        urdf_path, package_share, model_name=MODEL_NAME, enable_sensors=False):
+def build_description(
+        urdf_path, package_share, model_name=MODEL_NAME, enable_sensors=True):
     tree = ET.parse(urdf_path)
     robot = tree.getroot()
     robot.set('name', model_name)
@@ -188,11 +183,11 @@ def build_test_description(
 
     if enable_sensors:
         # REP-103 camera optical frames and Gazebo's camera sensor frame.
-        ET.SubElement(robot, 'link', {'name': 'my_robot/camera_link/camera'})
+        ET.SubElement(robot, 'link', {'name': f'{model_name}/camera_link/camera'})
         camera_frame_joint = ET.SubElement(robot, 'joint', {
             'name': 'camera_gazebo_frame_joint', 'type': 'fixed'})
         _child(camera_frame_joint, 'parent', link='camera_link')
-        _child(camera_frame_joint, 'child', link='my_robot/camera_link/camera')
+        _child(camera_frame_joint, 'child', link=f'{model_name}/camera_link/camera')
         _child(camera_frame_joint, 'origin', xyz='0 0 0',
                rpy='0 0 1.57079632679')
         for color in ('depth', 'color'):
@@ -200,7 +195,7 @@ def build_test_description(
             ET.SubElement(robot, 'link', {'name': frame_name})
             optical_joint = ET.SubElement(robot, 'joint', {
                 'name': f'{frame_name}_joint', 'type': 'fixed'})
-            _child(optical_joint, 'parent', link='my_robot/camera_link/camera')
+            _child(optical_joint, 'parent', link=f'{model_name}/camera_link/camera')
             _child(optical_joint, 'child', link=frame_name)
             _child(optical_joint, 'origin', xyz='0 0 0',
                    rpy='-1.57079632679 0 -1.57079632679')
@@ -208,7 +203,7 @@ def build_test_description(
         camera_gazebo = ET.SubElement(robot, 'gazebo', {'reference': 'camera_link'})
         camera = ET.SubElement(camera_gazebo, 'sensor', {
             'name': 'camera', 'type': 'rgbd'})
-        _child(camera, 'gz_frame_id').text = 'my_robot/camera_link/camera'
+        _child(camera, 'gz_frame_id').text = f'{model_name}/camera_link/camera'
         _child(camera, 'pose').text = '0 0 0 0 0 1.57079632679'
         _child(camera, 'always_on').text = '1'
         _child(camera, 'update_rate').text = '30'
@@ -247,62 +242,3 @@ def build_test_description(
         _child(tire_gazebo, 'mu2').text = '1.0'
 
     return ET.tostring(robot, encoding='unicode')
-
-
-def generate_launch_description():
-    package_share = get_package_share_directory(PACKAGE_NAME)
-    urdf_path = os.path.join(
-        package_share, 'urdf', 'ERCMRV01.SLDASM.urdf')
-    robot_description = build_test_description(urdf_path, package_share)
-    gazebo_resource_path = os.pathsep.join(filter(None, [
-        package_share,
-        os.path.dirname(package_share),
-        os.environ.get('GZ_SIM_RESOURCE_PATH', ''),
-    ]))
-
-    # Start Gazebo directly. The shared ros_gz_sim launcher scans every
-    # package in this workspace; bypassing that scan avoids unrelated broken
-    # package-index entries while still using the installed Harmonic binary.
-    # VS Code's Snap GTK/GIO variables can also inject Snap's incompatible
-    # libpthread into Gazebo GUI, so remove those only for the Gazebo process.
-    gazebo = ExecuteProcess(
-        cmd=[
-            'env', '-u', 'GIO_MODULE_DIR', '-u', 'GSETTINGS_SCHEMA_DIR',
-            '-u', 'GTK_EXE_PREFIX', '-u', 'GTK_PATH',
-            '-u', 'GTK_IM_MODULE_FILE', '-u', 'LOCPATH',
-            '-u', 'XDG_DATA_DIRS', '-u', 'XDG_DATA_HOME',
-            'gz', 'sim', '-r', 'empty.sdf',
-        ],
-        additional_env={
-            'GZ_SIM_RESOURCE_PATH': gazebo_resource_path,
-            'GZ_SIM_SYSTEM_PLUGIN_PATH': gazebo_system_plugin_path(),
-        },
-        output='screen',
-    )
-
-    spawn = Node(
-        package='ros_gz_sim',
-        executable='create',
-        arguments=[
-            '-name', MODEL_NAME,
-            '-string', robot_description,
-            '-world', 'empty',
-            '-z', '1.5',
-        ],
-        output='screen',
-    )
-    bridge = Node(
-        package='ros_gz_bridge',
-        executable='parameter_bridge',
-        arguments=[
-            '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
-            '/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
-            '/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
-        ],
-        output='screen',
-    )
-    return LaunchDescription([
-        gazebo,
-        bridge,
-        TimerAction(period=3.0, actions=[spawn]),
-    ])

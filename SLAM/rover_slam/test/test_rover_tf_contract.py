@@ -7,15 +7,15 @@ import pytest
 
 def test_rover_root_and_gazebo_odometry_match_ekf():
     workspace = Path(__file__).resolve().parents[3]
-    package = workspace / 'URDF V2/ERCMRV01.SLDASM'
-    source_urdf = package / 'urdf/ERCMRV01.SLDASM.urdf'
-    builder_path = package / 'launch/test_gazebo.launch.py'
-    spec = importlib.util.spec_from_file_location('ercmrv01_v2_model_builder', builder_path)
+    package = workspace / 'Rover/my_robot_description'
+    source_urdf = package / 'urdf/MarsRover1.urdf'
+    builder_path = package / 'launch/mars_rover1_description.py'
+    spec = importlib.util.spec_from_file_location('mars_rover1_model_builder', builder_path)
     builder_module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder_module)
-    description = ET.fromstring(builder_module.build_test_description(
-        str(source_urdf), str(package), model_name='my_robot', enable_sensors=True))
-    assert description.get('name') == 'my_robot'
+    description = ET.fromstring(builder_module.build_description(
+        str(source_urdf), str(package), model_name='MarsRover1', enable_sensors=True))
+    assert description.get('name') == 'MarsRover1'
     links = {link.attrib['name'] for link in description.findall('link')}
     children = [joint.find('child').attrib['link'] for joint in description.findall('joint')]
     assert len(children) == len(set(children)), 'URDF children must have one parent'
@@ -32,12 +32,12 @@ def test_rover_root_and_gazebo_odometry_match_ekf():
     assert imu.findtext('gz_frame_id') == 'imu_link'
     camera = description.find("gazebo[@reference='camera_link']/sensor[@name='camera']")
     assert camera is not None
-    assert camera.findtext('gz_frame_id') == 'my_robot/camera_link/camera'
+    assert camera.findtext('gz_frame_id') == 'MarsRover1/camera_link/camera'
     assert "camera_depth_optical_frame" in links
     assert "camera_color_optical_frame" in links
     camera_frame_joint = description.find("joint[@name='camera_gazebo_frame_joint']")
     assert camera_frame_joint.find('parent').get('link') == 'camera_link'
-    assert camera_frame_joint.find('child').get('link') == 'my_robot/camera_link/camera'
+    assert camera_frame_joint.find('child').get('link') == 'MarsRover1/camera_link/camera'
     assert [float(value) for value in camera_frame_joint.find('origin').get('rpy').split()] == pytest.approx([0., 0., 1.57079632679])
     assert float(plugin.findtext('wheel_separation')) == pytest.approx(0.71044)
     rover_collision = description.find("link[@name='Rover']/collision/geometry/box")

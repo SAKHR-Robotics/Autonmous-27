@@ -3,7 +3,7 @@
 gazebo.launch.py - Gazebo simulation launch file
 
 This launch file:
-1. Processes the xacro file into URDF
+1. Builds the MarsRover1 simulation URDF from its CAD export
 2. Launches Gazebo Ignition with empty world
 3. Launches robot_state_publisher with use_sim_time=true
 4. Spawns robot at origin using spawn_entity service
@@ -102,17 +102,16 @@ def launch_setup(context, *args, **kwargs):
     os.environ['IGN_GAZEBO_RESOURCE_PATH'] = ign_path
     os.environ['GZ_SIM_RESOURCE_PATH'] = gz_path
 
-    # Use the checked CAD V2 URDF and its tested ROS/Gazebo adaptation. The
+    # Use the checked MarsRover1 CAD URDF and its tested ROS/Gazebo adaptation. The
     # source CAD joints and inertial data are read-only; only the generated
     # simulation description pins steering, normalizes frames, and simplifies
     # collision geometry for the four-wheel skid-steer drive.
-    from ament_index_python.packages import get_package_share_directory
-    v2_share = get_package_share_directory('ercmrv01_v2_sim')
-    v2_urdf = os.path.join(v2_share, 'urdf', 'ERCMRV01.SLDASM.urdf')
+    model_share = pkg_share
+    model_urdf = os.path.join(model_share, 'urdf', 'MarsRover1.urdf')
     model_builder = runpy.run_path(
-        os.path.join(v2_share, 'launch', 'test_gazebo.launch.py'))
-    robot_description_xml = model_builder['build_test_description'](
-        v2_urdf, v2_share, model_name='my_robot', enable_sensors=True)
+        os.path.join(model_share, 'launch', 'mars_rover1_description.py'))
+    robot_description_xml = model_builder['build_description'](
+        model_urdf, model_share, model_name='MarsRover1', enable_sensors=True)
     gazebo_system_plugin_path = model_builder['gazebo_system_plugin_path']()
 
     robot_description = {'robot_description': robot_description_xml}
@@ -164,7 +163,7 @@ def launch_setup(context, *args, **kwargs):
         package='ros_gz_sim',
         executable='create',
         arguments=[
-            '-name', 'my_robot',
+            '-name', 'MarsRover1',
             '-string', robot_description_xml,
             '-world', world_name,
             '-x', '0.0',
@@ -181,24 +180,24 @@ def launch_setup(context, *args, **kwargs):
         '/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
         '/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
         '/imu@sensor_msgs/msg/Imu[gz.msgs.IMU',
-        f'/world/{world_name}/model/my_robot/joint_state@sensor_msgs/msg/JointState[gz.msgs.Model',
-        f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/image@sensor_msgs/msg/Image[gz.msgs.Image',
-        f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
-        f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
-        f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked',
+        f'/world/{world_name}/model/MarsRover1/joint_state@sensor_msgs/msg/JointState[gz.msgs.Model',
+        f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/image@sensor_msgs/msg/Image[gz.msgs.Image',
+        f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+        f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
+        f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked',
     ]
     bridge_remappings = [
         ('/imu', '/imu/data'),
-        (f'/world/{world_name}/model/my_robot/joint_state', '/joint_states_gz'),
-        (f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/image', '/camera/image_raw'),
-        (f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/camera_info', '/camera/camera_info'),
-        (f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/depth_image', '/camera/depth/image_raw'),
-        (f'/world/{world_name}/model/my_robot/link/camera_link/sensor/camera/points', '/camera/depth/color/points'),
+        (f'/world/{world_name}/model/MarsRover1/joint_state', '/joint_states_gz'),
+        (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/image', '/camera/image_raw'),
+        (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/camera_info', '/camera/camera_info'),
+        (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/depth_image', '/camera/depth/image_raw'),
+        (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/points', '/camera/depth/color/points'),
     ]
 
     if bridge_sim_tf:
-        bridge_arguments.append(f'/model/my_robot/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V')
-        bridge_remappings.append((f'/model/my_robot/tf', '/tf'))
+        bridge_arguments.append(f'/model/MarsRover1/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V')
+        bridge_remappings.append((f'/model/MarsRover1/tf', '/tf'))
 
     # Bridge between Ignition Gazebo and ROS 2
     bridge = Node(
@@ -265,7 +264,7 @@ def generate_launch_description():
     # Declare the world argument
     world_arg = DeclareLaunchArgument(
         'world',
-        default_value='world1.world',
+        default_value='empty_with_sensors.sdf',
         description='Name of the world file or path to load (e.g., world1.world or empty_with_sensors.sdf)'
     )
     publish_map_tf_arg = DeclareLaunchArgument(
