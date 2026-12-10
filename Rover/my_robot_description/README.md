@@ -76,3 +76,39 @@ GUI the default are the next stages.
 The existing external GUI entry point is
 `bash Autonmous_Ws/Control/scripts/run_gui_docker.sh` from `Autonmous-27`;
 its container build now obtains the model from this single package.
+
+## Empty-world baseline — 10 December 2026
+
+Built `my_robot_description` and `worlds` successfully inside the running
+`autonomous27:gui` container (ROS 2 Jazzy, Gazebo Sim 8.15.0). Used a separate
+`/tmp/marsrover1_validation` build, ROS domain 175, and Gazebo partition
+`marsrover1_validation`; the operator GUI session was left running.
+
+A headless empty-world run spawned MarsRover1 and delivered all four drive joint
+positions/velocities, odometry, IMU, RGB, depth, camera calibration, and point
+cloud messages. Removed the duplicate IMU system registration from this world;
+the rover description supplies that system. Over approximately 12 seconds of
+simulation time after the fix, the observer measured IMU 99.9 Hz, odometry
+50.0 Hz, RGB 30.1 Hz, depth 30.2 Hz, and point cloud 30.1 Hz, with no repeated
+consecutive timestamps on those streams. RGB was `rgb8`; depth was `32FC1`,
+both 640 × 480. Wheel joint velocities and odometry speed were near zero at rest.
+
+The world pose was unchanged between the observer's two samples, but the body
+settled at z = 0.43704 m and approximately 1.2 degrees pitch. Applying that pose
+to the generated cylinder collisions indicates Tire1/Tire3 at the ground plane
+and Tire2/Tire4 approximately 17.4 mm above it. This is a geometry-based contact
+estimate, not a contact-sensor measurement. All-four-wheel ground contact is
+therefore not accepted yet. The CAD wheel mounting heights differ; a decision
+on correcting the simulation geometry versus revising the CAD is needed before
+motion/steering validation. No motor commands were sent during this baseline.
+
+Gazebo reported Mesa/EGL initialization warnings but still produced the image
+streams. GPU acceleration and visible GUI rendering were not validated in this
+run. On timeout shutdown, `joint_state_publisher` emitted an rclpy message-take
+exception; clean shutdown remains to be checked separately. All validation
+processes exited, and the existing operator GUI/guard remained running.
+Steering remains locked, and ZED2i output compatibility remains pending.
+
+Use `bash scripts/launch_sim.sh --mode validate` inside Docker after rebuilding
+and sourcing the overlay. See `../../docker/README.md` for the full entry/build
+sequence; add `--headless` to omit the Gazebo window.

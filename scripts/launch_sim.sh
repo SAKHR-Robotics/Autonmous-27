@@ -4,6 +4,7 @@
 # ==============================================================================
 # Usage:
 #   ./scripts/launch_sim.sh                        # Interactive Menu + World Picker
+#   ./scripts/launch_sim.sh --mode validate        # Empty world + rover only, standalone TF
 #   ./scripts/launch_sim.sh --mode prod            # Production (clean TF, for SLAM/Nav2)
 #   ./scripts/launch_sim.sh --mode prod_gui        # Production + New Control Station GUI
 #   ./scripts/launch_sim.sh --mode test            # Standalone Teleop + New Control Station GUI
@@ -18,7 +19,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Source ROS 2 environment
-if [ -z "${ROS_DISTRO:-}" ]; then
+if [ -z "${ROS_DISTRO:-}" ] || ! command -v ros2 >/dev/null 2>&1; then
     if [ -f "/opt/ros/jazzy/setup.bash" ]; then
         source /opt/ros/jazzy/setup.bash
     elif [ -f "/opt/ros/humble/setup.bash" ]; then
@@ -26,8 +27,13 @@ if [ -z "${ROS_DISTRO:-}" ]; then
     fi
 fi
 
-# Source workspace install
+# Source workspace install. An explicit overlay is useful for isolated validation.
+if [ -n "${ROVER_INSTALL_DIR:-}" ] && [ ! -f "$ROVER_INSTALL_DIR/setup.bash" ]; then
+    echo "Missing overlay: $ROVER_INSTALL_DIR/setup.bash" >&2
+    exit 1
+fi
 for setup_candidate in \
+    "${ROVER_INSTALL_DIR:-/nonexistent}/setup.bash" \
     "/root/ros_build/install/setup.bash" \
     "$WORKSPACE_ROOT/install/setup.bash" \
     "$WORKSPACE_ROOT/../install/setup.bash"; do
@@ -47,6 +53,7 @@ export IGN_GAZEBO_RESOURCE_PATH="$EXTRA_PATHS:${IGN_GAZEBO_RESOURCE_PATH:-}"
 MODE=""
 WORLD=""
 TARGET="full"
+GAZEBO_GUI="true"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -57,6 +64,10 @@ while [[ $# -gt 0 ]]; do
         --world|-w)
             WORLD="$2"
             shift 2
+            ;;
+        --headless)
+            GAZEBO_GUI="false"
+            shift
             ;;
         --target|-t)
             TARGET="$2"
@@ -112,6 +123,10 @@ if [ -z "$MODE" ]; then
     esac
 fi
 
+if [ "$MODE" = "validate" ] && [ -z "$WORLD" ]; then
+    WORLD="empty_with_sensors.sdf"
+fi
+
 if [ -z "$WORLD" ]; then
     if [ -t 0 ] && [ "$TARGET" != "gui_only" ]; then
         echo ""
@@ -132,7 +147,12 @@ case "$TARGET" in
         exec bash "$SCRIPT_DIR/launch_new_gui.sh" --rover --world "$WORLD"
         ;;
     full|*)
-        if [ "$MODE" = "test" ]; then
+        if [ "$MODE" = "validate" ]; then
+            echo "Launching MarsRover1 validation: $WORLD (no Control Station, SLAM, or navigation)."
+            exec ros2 launch my_robot_description gazebo.launch.py \
+                "world:=$WORLD" "gui:=$GAZEBO_GUI" \
+                publish_map_tf:=true bridge_sim_tf:=true
+        elif [ "$MODE" = "test" ]; then
             echo "🚀 Launching MarsRover1 Simulation + New Control Station GUI (Standalone Teleop)..."
             exec ros2 launch my_robot_description gazebo_with_teleop.launch.py \
                 "world:=$WORLD" \
