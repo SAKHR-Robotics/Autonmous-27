@@ -60,7 +60,7 @@ Health topics are `/slam/encoder_diagnostics` (when converter runs) and
 **TF ownership:** EKF owns `odom -> base_link`; RTAB-Map owns `map -> odom`.
 Robot description or physical sensor driver owns calibrated sensor frames.
 The current Gazebo launch adds optical frames and already supplies
-`my_robot/camera_link/camera` through robot_state_publisher. Leave all SLAM
+`MarsRover1/camera_link/camera` through robot_state_publisher. Leave all SLAM
 fallback static TF switches off for that launch. Never add a static map->odom
 while RTAB-Map runs. One `/clock` bridge serves every simulated module.
 
@@ -218,7 +218,7 @@ subscriber/update dependent; it need not run at the EKF frequency.
 ros2 topic hz /odometry/filtered
 ros2 topic echo /slam/slip_diagnostics --once
 ros2 run tf2_ros tf2_echo odom base_link
-ros2 run tf2_ros tf2_echo base_link my_robot/camera_link/camera
+ros2 run tf2_ros tf2_echo base_link MarsRover1/camera_link/camera
 ros2 run tf2_ros tf2_echo map odom
 ros2 topic info /map --verbose
 ```

@@ -1,13 +1,13 @@
 # Worlds Package (`worlds`)
 
-A standalone ROS 2 Humble package that organizes, stores, and simulates Gazebo worlds for the Autonomous Rover environment (Mars Yard). It includes 3D terrain/rock/ArUco models, pre-computed metric elevation & cost map datasets, and offline toolchains for generating and visualizing terrain maps.
+A standalone ROS 2 Jazzy package that organizes, stores, and simulates Gazebo worlds for the Autonomous Rover environment (Mars Yard). It includes 3D terrain/rock/ArUco models, pre-computed metric elevation & cost map datasets, and offline toolchains for generating and visualizing terrain maps.
 
 ---
 
 ## 1. Directory Structure
 
 ```text
-Autonmous_Ws/worlds/
+worlds/
 ├── CMakeLists.txt              # Colcon build configuration (installs worlds, launch, data, models, maps_tools)
 ├── package.xml                 # ROS 2 package manifest
 ├── README.md                   # Complete user guide and documentation
@@ -61,10 +61,10 @@ Before running the launch files, compile the workspace with `colcon`:
 
 ```bash
 # Navigate to the workspace root
-cd ~/Desktop/MESEKET/Autonmous-27
+cd /workspace
 
-# Source ROS 2 Humble
-source /opt/ros/humble/setup.bash
+# Source ROS 2 Jazzy
+source /opt/ros/jazzy/setup.bash
 
 # Build the worlds package
 colcon build --packages-select worlds
@@ -86,7 +86,7 @@ ros2 launch worlds final_world_R_A.launch.py
 ### Option B: Parameterized Launch (Any World)
 Launch any custom or generated `.world` file in the `worlds/` directory:
 ```bash
-ros2 launch worlds launch_map.launch.py world:=final_world_R&A.world
+ros2 launch worlds launch_map.launch.py 'world:=final_world_R&A.world'
 ```
 Or for base Mars Yard:
 ```bash
@@ -102,10 +102,10 @@ The `maps_tools` directory contains standalone Python scripts for generating ele
 ### Step 1: Generate Heightmap from `.world`
 Run `heightmap_generator.py` on the target `.world` file:
 ```bash
-python3 Autonmous_Ws/worlds/maps_tools/heightmap/heightmap_generator.py \
-  Autonmous_Ws/worlds/worlds/final_world_R&A.world \
-  -o Autonmous_Ws/worlds/data/heightmap.npz \
-  --preview Autonmous_Ws/worlds/data/heightmap.png \
+python3 worlds/maps_tools/heightmap/heightmap_generator.py \
+  'worlds/worlds/final_world_R&A.world' \
+  -o worlds/data/heightmap.npz \
+  --preview worlds/data/heightmap.png \
   --resolution 0.25
 ```
 **Options:**
@@ -120,11 +120,11 @@ python3 Autonmous_Ws/worlds/maps_tools/heightmap/heightmap_generator.py \
 ### Step 2: Generate Terrain Costmap from Heightmap
 Run `costmap_generator.py` on the generated `heightmap.npz`:
 ```bash
-python3 Autonmous_Ws/worlds/maps_tools/costmap/costmap_generator.py \
-  Autonmous_Ws/worlds/data/heightmap.npz \
-  -o Autonmous_Ws/worlds/data/costmap.npz \
-  --preview Autonmous_Ws/worlds/data/costmap.png \
-  --csv-dir Autonmous_Ws/worlds/data/csv
+python3 worlds/maps_tools/costmap/costmap_generator.py \
+  worlds/data/heightmap.npz \
+  -o worlds/data/costmap.npz \
+  --preview worlds/data/costmap.png \
+  --csv-dir worlds/data/csv
 ```
 **Options:**
 - `heightmap`: Input `heightmap.npz` path.
@@ -143,8 +143,8 @@ Use `visualize_heightmap.py` to inspect and plot the generated elevation data in
 ### Interactive 3D Perspective View
 Opens an interactive 3D rotatable mesh on your desktop:
 ```bash
-python3 Autonmous_Ws/worlds/maps_tools/heightmap/visualize_heightmap.py \
-  Autonmous_Ws/worlds/data/heightmap.npz \
+python3 worlds/maps_tools/heightmap/visualize_heightmap.py \
+  worlds/data/heightmap.npz \
   --type 3d \
   --cmap terrain
 ```
@@ -152,8 +152,8 @@ python3 Autonmous_Ws/worlds/maps_tools/heightmap/visualize_heightmap.py \
 ### Interactive 2D Shaded Relief Map (Hillshade)
 Simulates a sun angle for clear visual depth of slopes and rock obstacles:
 ```bash
-python3 Autonmous_Ws/worlds/maps_tools/heightmap/visualize_heightmap.py \
-  Autonmous_Ws/worlds/data/heightmap.npz \
+python3 worlds/maps_tools/heightmap/visualize_heightmap.py \
+  worlds/data/heightmap.npz \
   --hillshade \
   --cmap terrain
 ```
@@ -161,8 +161,8 @@ python3 Autonmous_Ws/worlds/maps_tools/heightmap/visualize_heightmap.py \
 ### Interactive 2D Topographic Contours
 Displays topographic elevation contour lines:
 ```bash
-python3 Autonmous_Ws/worlds/maps_tools/heightmap/visualize_heightmap.py \
-  Autonmous_Ws/worlds/data/heightmap.npz \
+python3 worlds/maps_tools/heightmap/visualize_heightmap.py \
+  worlds/data/heightmap.npz \
   --type contour \
   --levels 25 \
   --cmap terrain
@@ -172,17 +172,17 @@ python3 Autonmous_Ws/worlds/maps_tools/heightmap/visualize_heightmap.py \
 Add `-o <filename>.png` to any visualization command to export the figure directly:
 ```bash
 # Save 3D surface plot
-python3 Autonmous_Ws/worlds/maps_tools/heightmap/visualize_heightmap.py \
-  Autonmous_Ws/worlds/data/heightmap.npz \
-  --type 3d -o Autonmous_Ws/worlds/data/heightmap_3d.png
+python3 worlds/maps_tools/heightmap/visualize_heightmap.py \
+  worlds/data/heightmap.npz \
+  --type 3d -o worlds/data/heightmap_3d.png
 
 # Save 2D Hillshade plot
-python3 Autonmous_Ws/worlds/maps_tools/heightmap/visualize_heightmap.py \
-  Autonmous_Ws/worlds/data/heightmap.npz \
-  --hillshade -o Autonmous_Ws/worlds/data/heightmap_hillshade.png
+python3 worlds/maps_tools/heightmap/visualize_heightmap.py \
+  worlds/data/heightmap.npz \
+  --hillshade -o worlds/data/heightmap_hillshade.png
 
 # Save Contour plot
-python3 Autonmous_Ws/worlds/maps_tools/heightmap/visualize_heightmap.py \
-  Autonmous_Ws/worlds/data/heightmap.npz \
-  --type contour -o Autonmous_Ws/worlds/data/heightmap_contour.png
+python3 worlds/maps_tools/heightmap/visualize_heightmap.py \
+  worlds/data/heightmap.npz \
+  --type contour -o worlds/data/heightmap_contour.png
 ```

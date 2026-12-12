@@ -63,7 +63,7 @@ testing/
 │   ├── pathplanning/                 # global_path_benchmarking package
 │   ├── slam/slam_test_tools/
 │   └── perception/perception_benchmark_tools/  # offline helper timing only
-└── validation_bringup/               # documented future shared orchestration
+└── validation_bringup/               # supervised test sessions
 ```
 
 [Mock ownership](mocks/README.md), [benchmark status](benchmarking/README.md),

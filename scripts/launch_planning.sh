@@ -31,11 +31,17 @@ if [ -f "$WORKSPACE_ROOT/install/setup.bash" ]; then
     source "$WORKSPACE_ROOT/install/setup.bash"
 fi
 
+CLOCK=true
 MODE=""
 NODE="full"
 
 while [[ $# -gt 0 ]]; do
+    [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; exit 2; }
     case "$1" in
+        --use-sim-time)
+            CLOCK="$2"
+            shift 2
+            ;;
         --mode|-m)
             MODE="$2"
             shift 2
@@ -45,7 +51,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         *)
-            shift
+            echo "Unknown option: $1" >&2; exit 2
             ;;
     esac
 done
@@ -70,29 +76,32 @@ if [ -z "$MODE" ] && [ "$NODE" = "full" ]; then
     esac
 fi
 
+[[ "$CLOCK" == true || "$CLOCK" == false ]] || { echo 'Invalid clock' >&2; exit 2; }
+[[ "${MODE:-prod}" == prod || "$MODE" == test ]] || { echo 'Invalid mode' >&2; exit 2; }
 case "$NODE" in
     bridge)
         echo "🌉 Starting Costmap Perception Bridge Node only..."
-        ros2 run erc_path_planner costmap_bridge_node --ros-args -p use_sim_time:=true
+        ros2 run erc_path_planner costmap_bridge_node --ros-args -p "use_sim_time:=$CLOCK"
         ;;
     planner)
         echo "📐 Starting Smac Planner Server only..."
-        ros2 launch erc_path_planner planner.launch.py use_sim_time:=true
+        ros2 launch erc_path_planner planner.launch.py "use_sim_time:=$CLOCK"
         ;;
     controller)
         echo "🎮 Starting MPPI Controller Server only..."
-        ros2 launch erc_path_planner controller.launch.py use_sim_time:=true
+        ros2 launch erc_path_planner controller.launch.py "use_sim_time:=$CLOCK"
         ;;
-    full|*)
+    full)
         if [ "$MODE" = "test" ]; then
             echo "🗺️ Launching Nav2 Stack in STANDALONE TESTING mode (dummy map)..."
-            ros2 launch pathplanner_mock_tools test_planner_standalone.launch.py use_sim_time:=true
+            ros2 launch pathplanner_mock_tools test_planner_standalone.launch.py "use_sim_time:=$CLOCK"
         else
             echo "🗺️ Launching Nav2 Stack in PRODUCTION mode (RTAB-Map SLAM map)..."
             ros2 launch erc_path_planner path_planning.launch.py \
                 use_slam:=true \
-                use_sim_time:=true \
+                "use_sim_time:=$CLOCK" \
                 autostart:=true
         fi
         ;;
+    *) echo "Unknown node: $NODE" >&2; exit 2 ;;
 esac

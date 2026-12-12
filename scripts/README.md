@@ -8,7 +8,7 @@ Interactive launchers and wrappers for running Docker, Gazebo worlds, the `MarsR
 
 | Script | Responsibility | Common Flags / Modes |
 | :--- | :--- | :--- |
-| [`launch_system.sh`](launch_system.sh) | **Master Control Dashboard** | Interactive menu for Simulation, SLAM, Perception, Nav2, Full Stack, New GUI, and Clean Restart |
+| [`launch_system.sh`](launch_system.sh) | **Master Control Dashboard** | Interactive menu for Simulation, SLAM, Perception, Nav2, Full Stack, New GUI, and test profiles |
 | [`run_docker.sh`](run_docker.sh) | **Start Dev/Operator Docker** | Starts `autonomous27:gui` dev/operator container (`GUI/` mounted at `/gui`, `ROS_DOMAIN_ID` forwarded) |
 | [`enter_docker.sh`](enter_docker.sh) | **Enter Dev/Operator Docker** | Opens extra bash terminal inside running `autonomous27_container` |
 | [`run_gui_docker.sh`](run_gui_docker.sh) | **One-Shot Sim + GUI Docker** | `--choose-world`, `--world <name>`, `--profile full-sim\|gazebo-teleop` (delegates to `Control/scripts/run_gui_docker.sh`) |
@@ -81,30 +81,6 @@ bash scripts/launch_new_gui.sh --rover --auto-connect
 
 ---
 
-### 3. Launch Simulation + Subsystems (Inside Docker / ROS 2 Jazzy)
+### 3. Supervised testing
 
-```bash
-# Interactive master menu
-bash scripts/launch_system.sh
-
-# Or modular terminals:
-bash scripts/launch_sim.sh --mode prod_gui --world "final_world_R&A.world"
-bash scripts/launch_slam.sh --mode prod
-bash scripts/launch_perception.sh --mode prod
-bash scripts/launch_planning.sh --mode prod
-```
-
----
-
-### 4. Standalone Subsystem Testing
-
-```bash
-# Standalone Perception
-bash scripts/launch_sim.sh --mode prod --world "final_world_R&A.world"
-bash scripts/launch_new_gui.sh --rover
-bash scripts/launch_perception.sh --mode test
-
-# Standalone Nav2
-bash scripts/launch_sim.sh --mode test --world "final_world_R&A.world"
-bash scripts/launch_planning.sh --mode test
-```
+See [the five profiles](../testing/validation_bringup/README.md). Use `scripts/launch_system.sh full --headless` for a simulated session without windows. When starting SLAM separately under Gazebo, pass `--use-sim-time true`.

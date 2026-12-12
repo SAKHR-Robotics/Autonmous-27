@@ -7,6 +7,7 @@ collisions, and selects skid drive, independent steering or coordinated drive.
 
 import os
 import glob
+from pathlib import Path
 import xml.etree.ElementTree as ET
 
 
@@ -105,7 +106,8 @@ def build_description(
             sim_mesh = os.path.join(package_share, 'meshes', 'sim', mesh_name)
             mesh_path = sim_mesh if os.path.isfile(sim_mesh) else os.path.join(
                 package_share, 'meshes', mesh_name)
-            mesh.set('filename', mesh_path)
+            # Both Gazebo and RViz resource_retriever accept file URIs.
+            mesh.set('filename', Path(mesh_path).absolute().as_uri())
 
     # Normalize wheel names for the existing encoder-to-odometry converter.
     wheel_joint_names = {

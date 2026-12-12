@@ -162,13 +162,13 @@ Visualization Manager:
     Buffer Length: 1
     Class: rviz_default_plugins/Path
     Color: 0; 0; 255
-    Enabled: true
+    Enabled: false
     Head Diameter: 0.30000001192092896
     Head Length: 0.20000000298023224
     Length: 0.30000001192092896
     Line Style: Lines
     Line Width: 0.029999999329447746
-    Name: Local Trajectory (MPPI)
+    Name: Transformed global plan (MPPI debug)
     Offset:
       X: 0
       Y: 0
@@ -185,7 +185,7 @@ Visualization Manager:
       History Policy: Keep Last
       Reliability Policy: Reliable
       Value: /transformed_global_plan
-    Value: true
+    Value: false
   - Alpha: 1
     Autocompute Intensity Bounds: true
     Autocompute Value Bounds:

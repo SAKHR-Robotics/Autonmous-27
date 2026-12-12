@@ -200,8 +200,8 @@ source install/setup.bash
 
 # Launch hardware drivers / SLAM / Perception / Nav2 (no Gazebo on Jetson)
 bash scripts/launch_slam.sh --mode prod --use-sim-time false
-bash scripts/launch_perception.sh --mode prod
-bash scripts/launch_planning.sh --mode prod
+bash scripts/launch_perception.sh --mode prod --use-sim-time false
+bash scripts/launch_planning.sh --mode prod --use-sim-time false
 ```
 
 ---

@@ -13,7 +13,7 @@ The coordinated `local_mocked.launch.py` runs the real encoder, slip filter and
 EKF against the shared mock rover plus a SLAM-owned missing-sensor adapter.
 It uses wall time, no artificial localization TF, no Perception and no RTAB-Map.
 Mock rover odometry is isolated on `/testing/slam/truth`; only the real EKF
-publishes `/odometry/filtered`. Geometry is explicitly 0.06 m radius / 0.49 m
+publishes `/odometry/filtered`. Geometry is explicitly 0.128 m radius / 0.71044 m
 track with zero noise/slip. Production launch defaults remain unchanged.
 
 Use the [isolated Docker commands and current results](../../../../SLAM/VALIDATION.md).
