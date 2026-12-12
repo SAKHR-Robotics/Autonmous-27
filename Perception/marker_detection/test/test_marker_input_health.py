@@ -28,6 +28,18 @@ def test_invalid_calibration_cannot_leave_previous_intrinsics_active(node):
     assert node.camera_info is None
 
 
+def test_camera_info_must_match_the_active_rgb_frame(node):
+    info = calibration()
+    info.header.frame_id = 'camera_color_optical_frame'
+    node._camera_info_callback(info)
+    node._last_image_frame = 'MarsRover1/camera_link/camera'
+    assert node._usable_camera_info((480, 640)) is None
+    node._last_image_frame = ''
+    assert node._usable_camera_info((480, 640)) is None
+    node._last_image_frame = info.header.frame_id
+    assert node._usable_camera_info((480, 640)) is info
+
+
 def test_stale_and_wrong_resolution_intrinsics_are_not_used(node):
     node._camera_info_callback(calibration())
     assert node._usable_camera_info((240, 320)) is None

@@ -81,6 +81,7 @@ class MarkerDetectionNode(Node):
         self._camera_info_received_monotonic: float | None = None
         self._camera_info_stale_warned = False
         self._last_image_shape = None
+        self._last_image_frame = None
         self._input_error = ''
         self._last_ros_time = self.get_clock().now().nanoseconds * 1e-9
         self._processing_times: deque[float] = deque(maxlen=300)
@@ -441,6 +442,9 @@ class MarkerDetectionNode(Node):
             return None
         if image_shape is not None and (self.camera_info.height, self.camera_info.width) != tuple(image_shape):
             return None
+        if self._last_image_frame is not None and (
+                not self._last_image_frame or self.camera_info.header.frame_id != self._last_image_frame):
+            return None
         return self.camera_info
 
     def _to_bgr(self, message: Image) -> np.ndarray:
@@ -522,11 +526,21 @@ class MarkerDetectionNode(Node):
             return
         try:
             bgr = self._to_bgr(rgb_message)
+            frame = rgb_message.header.frame_id
+            if self._last_image_frame is not None and frame != self._last_image_frame:
+                # A previous camera's tracks must never acquire a new frame label.
+                self.tracker_manager.tracks.clear()
+            self._last_image_frame = frame
             self._last_image_shape = bgr.shape[:2]
             markers, quality, rejected_by_quality = self._detect_markers(bgr)
             depth_match = self._depth_buffer.match(
                 float(rgb_message.header.stamp.sec) + float(rgb_message.header.stamp.nanosec) * 1e-9)
             depth_started = time.perf_counter()
+            if depth_match is not None and (
+                    not frame or depth_match.payload.header.frame_id != frame):
+                self.get_logger().warning(
+                    "Ignoring aligned depth with a different frame from RGB.", throttle_duration_sec=5.)
+                depth_match = None
             if depth_match is None:
                 associated = self._invalid_associations(markers, quality, bgr.shape[:2])
                 self._counts["frames_without_depth"] += 1

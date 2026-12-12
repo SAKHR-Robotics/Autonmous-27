@@ -9,7 +9,7 @@ combined orchestration belongs to `perception_bringup`.
 On the host, use a fresh artifact directory so another agent's build is untouched:
 
 ```bash
-cd /home/saif/Desktop/MESEKET/Autonmous-27/Autonmous_Ws
+cd /home/saif/Desktop/PROJECTS/SHAKHR/Autonmous-27/Autonmous_Ws
 PERCEPTION_CHECK_DIR="$(mktemp -d /tmp/perception-check.XXXXXX)"
 docker run --rm -it --name perception-check --network none \
   --mount type=bind,source="$PWD",target=/workspace,readonly \
@@ -137,7 +137,7 @@ ros2 topic echo /marker_detection/diagnostics --once
 ros2 topic echo /perception/local_bboxes --once
 ros2 topic echo /marker_detection/targets --once
 # Gazebo sensor frame; replace it if the active camera header uses another name.
-ros2 run tf2_ros tf2_echo base_link my_robot/camera_link/camera
+ros2 run tf2_ros tf2_echo base_link MarsRover1/camera_link/camera
 ```
 
 A valid obstacle frame should have finite geometry and the configured target
@@ -149,10 +149,10 @@ See [interface details](README.md#data-sent-to-other-modules) and
 
 ## 5. Existing world: validate one branch at a time
 
-This is a live GUI profile for the existing `autonomous27:jazzy` container,
+This is a live GUI profile for the project’s `autonomous27:gui` Jazzy container,
 not the headless isolated profile in section 1. It uses the world already
 selected in the SLAM review, `final_world_R&A.world`, real Gazebo camera data,
-simulation time and ROS domain 92. No mock feeder runs with these sensors.
+simulation time and ROS domain 0. No mock feeder runs with these sensors.
 Commands below are a validation procedure, not a claim that this world has
 passed Perception accuracy checks.
 
@@ -161,7 +161,7 @@ passed Perception accuracy checks.
 On the host, if `autonomous27_container` is not already running:
 
 ```bash
-cd /home/saif/Desktop/MESEKET/Autonmous-27/Autonmous_Ws
+cd /home/saif/Desktop/PROJECTS/SHAKHR/Autonmous-27/Autonmous_Ws
 bash docker/run_docker.sh
 ```
 
@@ -195,7 +195,7 @@ In **every container terminal**, including the first, run:
 ```bash
 source /opt/ros/jazzy/setup.bash
 source /tmp/perception-live/install/setup.bash
-export ROS_DOMAIN_ID=92
+export ROS_DOMAIN_ID=0
 cd /workspace
 ```
 
@@ -226,10 +226,21 @@ Wait for the rover to settle and check in D, one command at a time:
 ros2 topic echo /clock --once
 ros2 topic echo /camera/depth/color/points --field header --once --qos-reliability best_effort
 ros2 topic echo /camera/image_raw --field header --once --qos-reliability best_effort
+ros2 topic echo /camera/depth/image_raw --field header --once --qos-reliability best_effort
+ros2 topic echo /camera/camera_info --field header --once --qos-reliability best_effort
 ros2 topic echo /camera/depth/image_raw --field encoding --once --qos-reliability best_effort
 ros2 topic echo /camera/camera_info --field k --once --qos-reliability best_effort
-ros2 run tf2_ros tf2_echo base_link my_robot/camera_link/camera --ros-args -p use_sim_time:=true
+ros2 run tf2_ros tf2_echo base_link MarsRover1/camera_link/camera --ros-args -p use_sim_time:=true
+# Stop each tf2_echo with Ctrl+C before continuing.
+ros2 run tf2_ros tf2_echo base_link camera_color_optical_frame --ros-args -p use_sim_time:=true
 ```
+
+The XYZ cloud should say `MarsRover1/camera_link/camera` (X forward).
+RGB, registered depth and CameraInfo should all say `camera_color_optical_frame`
+(Z forward). Both frames come from robot_state_publisher. An object straight
+ahead should have positive optical Z and positive forward X in `base_link`.
+If the headers disagree with this contract, check the built rover launch
+and bridge before interpreting marker or obstacle positions.
 
 Pass this prerequisite only when time advances, images/clouds are updating,
 calibration has valid positive focal lengths, and camera-to-base TF resolves.
@@ -238,14 +249,9 @@ review; verify the actual encoding. Use the actual header frame in the TF comman
 if it differs. Check stream cadence with `ros2 topic hz TOPIC` and stop it with
 Ctrl+C. A paused simulation will not deliver advancing simulated timestamps.
 
-Optional manual driving in another sourced terminal:
-
-```bash
-ros2 run my_robot_description teleop_gui.py
-```
-
-Start stationary. The GUI sends velocity commands; do not run a second command
-source such as a planner during this check.
+Start stationary. Before driving, verify that the Mars Rover GUI is connected
+to this simulation through the guarded manual command path. Use one drive
+source. The sensor checks above do not require teleoperation.
 
 ### 5.3 Terrain alone
 

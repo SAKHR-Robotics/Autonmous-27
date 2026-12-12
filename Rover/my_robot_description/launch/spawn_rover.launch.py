@@ -85,17 +85,11 @@ def launch_setup(context, *args, **kwargs):
         '/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist',
         '/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
         '/imu@sensor_msgs/msg/Imu[gz.msgs.IMU',
-        f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/image@sensor_msgs/msg/Image[gz.msgs.Image',
-        f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
-        f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
         f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked',
         f'/world/{world_name}/model/MarsRover1/joint_state@sensor_msgs/msg/JointState[gz.msgs.Model',
     ]
     bridge_remappings = [
         ('/imu', '/imu/data'),
-        (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/image', '/camera/image_raw'),
-        (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/camera_info', '/camera/camera_info'),
-        (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/depth_image', '/camera/depth/image_raw'),
         (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/points', '/camera/depth/color/points'),
         (f'/world/{world_name}/model/MarsRover1/joint_state', '/joint_states_gz'),
     ]
@@ -158,6 +152,8 @@ def launch_setup(context, *args, **kwargs):
         joint_state_publisher_node,
         spawn_entity,
         bridge,
+        # Keep Gazebo's X-forward XYZ cloud on the original bridge.
+        Node(**model_builder['optical_bridge_options'](world_name)),
     ]
     if publish_map_tf:
         nodes.append(map_to_odom_node)
