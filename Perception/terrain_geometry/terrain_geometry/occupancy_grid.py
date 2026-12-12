@@ -226,8 +226,8 @@ class OccupancyGridGenerator:
 
         Args:
             obstacles: Sequence of obstacle objects, each expected to expose
-                .centroid (geometry_msgs/Point-like, with .x/.y), .width,
-                .height, .depth (all floats). An empty sequence is valid
+                .centroid (box center with .x/.y), .width (Y), .height (Z),
+                .depth (X). An empty sequence is valid
                 and produces unknown or observed-ground-free cells according to policy.
             observed_ground: Optional finite XYZ ground returns establishing free cells.
                 Missing observations never establish free space in unknown mode.
@@ -374,8 +374,8 @@ class OccupancyGridGenerator:
                 )
             obs_depth = self.resolution
 
-        x_min, x_max = cx - obs_width / 2.0, cx + obs_width / 2.0
-        y_min, y_max = cy - obs_depth / 2.0, cy + obs_depth / 2.0
+        x_min, x_max = cx - obs_depth / 2.0, cx + obs_depth / 2.0
+        y_min, y_max = cy - obs_width / 2.0, cy + obs_width / 2.0
 
         row_min, col_min = self.world_to_grid(x_min, y_min)
         row_max, col_max = self.world_to_grid(x_max, y_max)

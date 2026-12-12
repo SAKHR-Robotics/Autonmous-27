@@ -31,7 +31,7 @@ Contents:
     2. `ObstacleFeature`: a plain dataclass holding the extracted
        geometric features for a single obstacle (AABB fields match
        `ObstacleFeature.msg` 1:1; optional OBB fields are an additive,
-       message-schema-safe extension used only by visualization.py).
+       message-schema-safe extension shared by box outputs).
     3. `ObstacleFeatureExtractor`: computes centroid, AABB, dimensions,
        and distance-from-origin for each obstacle's point group, using
        vectorized NumPy (`np.mean`, `np.min`, `np.max`); optionally also
@@ -48,6 +48,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 
 # ---------------------------------------------------------------------------
@@ -117,7 +118,7 @@ def group_points_by_label(
 
 
 # ---------------------------------------------------------------------------
-# PCA-based oriented bounding box (optional, visualization-only)
+# PCA-based oriented bounding box (optional)
 # ---------------------------------------------------------------------------
 
 def _rotation_matrix_to_quaternion(rotation: np.ndarray) -> tuple[float, float, float, float]:
@@ -206,6 +207,22 @@ def compute_obb(points: np.ndarray) -> tuple[np.ndarray, np.ndarray, tuple]:
 # Feature data structure
 # ---------------------------------------------------------------------------
 
+@dataclass(frozen=True)
+class ObstacleBox:
+    """Shared geometry for planning, occupancy and visualization."""
+
+    center: np.ndarray
+    size: np.ndarray
+    quaternion: tuple
+
+    @property
+    def axis_aligned_size(self) -> np.ndarray:
+        """Full enclosing extents, including any roll or pitch."""
+        if self.quaternion == (0., 0., 0., 1.):
+            return self.size
+        return np.abs(Rotation.from_quat(self.quaternion).as_matrix()) @ self.size
+
+
 @dataclass
 class ObstacleFeature:
     """Geometric features extracted for a single obstacle cluster.
@@ -213,9 +230,9 @@ class ObstacleFeature:
     The first nine attributes map 1:1 onto `ObstacleFeature.msg` and
     must not change shape/meaning. `obb_*` fields are an additive,
     message-schema-safe extension: they are populated only when the
-    extractor's OBB computation is enabled, are consumed only by
-    `visualization.py` for tighter/rotation-aware markers, and are
-    never serialized onto the ROS message.
+    extractor's OBB computation is enabled. They affect detections,
+    markers and grid footprints while ObstacleFeature.msg retains
+    the original point statistics.
 
     Attributes:
         id: Stable integer identifier for this obstacle within the
@@ -246,6 +263,17 @@ class ObstacleFeature:
     obb_center: Optional[np.ndarray] = None
     obb_extents: Optional[np.ndarray] = None
     obb_quaternion: Optional[tuple] = None
+
+    @property
+    def box(self) -> ObstacleBox:
+        """Keep thin surfaces visible and give them positive planning extents."""
+        if (self.obb_center is not None and self.obb_extents is not None
+                and self.obb_quaternion is not None):
+            return ObstacleBox(self.obb_center, np.maximum(self.obb_extents, 0.01),
+                               tuple(self.obb_quaternion))
+        return ObstacleBox((self.min_point + self.max_point) / 2.0,
+                           np.maximum([self.depth, self.width, self.height], 0.01),
+                           (0., 0., 0., 1.))
 
 
 # ---------------------------------------------------------------------------
