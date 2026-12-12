@@ -6,10 +6,12 @@ QoS/frames, launch options, required mocks, test steps and open work. Agents
 should read it first for routine operation and update it when contracts change.
 This README remains an overview; the detailed evidence records are linked there.
 
-Current status: package/regression checks pass; terrain ground classification
-still fails controlled geometry checks, including with a matching height
-reference. Positive camera-to-action/landmark acceptance also needs a suitable
-scene. See [results and limits](INTEGRATION_REVIEW.md).
+**Awaiting validation on MarsRover1.** The current changes cover ground
+reference, camera frames, native ground classification, box geometry and
+unknown-space inflation. Run the [regressions](TESTING_GUIDE.md) and
+[live checks](RUNBOOK.md#5-existing-world-validate-one-branch-at-a-time)
+before claiming accuracy. [Prior evidence](INTEGRATION_REVIEW.md) predates
+these changes.
 
 `Perception/` is an organizing folder. Its five ROS 2 packages are:
 
@@ -71,11 +73,10 @@ flowchart TB
     Ground -.->|Observed ground samples| Grid
 ```
 
-The ground split is a known failing validation stage, not a confirmed accurate
-classifier. Optional terrain-risk checks need measured positive slope, step and
-roughness limits plus a gravity reference. They do not make ground segmentation
-validated. Ground/non-ground classification and safe traversability are separate
-questions.
+The [native ground correction](terrain_geometry/README.md#patchwork-ground-correction)
+uses a fitted plane and connected measured floor samples to recover rejected
+ground. Classifying ground does not establish traversability. Optional risk
+checks require measured slope, step and roughness limits plus a gravity reference.
 
 ```mermaid
 flowchart TB
@@ -177,6 +178,7 @@ The following switches belong to `perception_bringup perception.launch.py`:
 | --- | --- | --- |
 | `terrain_profile` | `generic` | `mars_rover1` uses the current rover's `base_link` ground reference |
 | `ground_sensor_height`, `roi_min_z` | `auto` | Profile defaults or explicit metre values |
+| `ground_plane_tolerance_m` | `0.015` | Vertical tolerance for native ground correction, `0.0` disables it |
 | `ground_removal_backend` | `auto` | `patchwork` requires the native backend, `fallback` selects the ring filter |
 | `launch_terrain`, `launch_marker_branch` | `true`, `true` | Select either processing branch; disable the other for an isolated run |
 | `launch_marker_detection`, `launch_marker_tf`, `launch_marker_action` | All `true` | Select marker stages; consumers need tracked observations if the detector is disabled |

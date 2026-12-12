@@ -15,6 +15,33 @@ python3 -m pytest /workspace/Perception/perception_bringup/test \
   /workspace/Perception/marker_detection/test -q -p no:cacheprovider
 ```
 
+### Focused MarsRover1 checks
+
+Inside the same sourced Jazzy overlay, run one command at a time. These
+commands use the existing feeder library directly for known geometry.
+They do not launch a publisher, simulator or GUI.
+
+```bash
+cd /workspace
+export PYTHONPATH="/workspace/testing/mocks/perception/perception_test_tools:${PYTHONPATH}"
+python3 -m pytest -q -p no:cacheprovider Perception/perception_bringup/test/test_launch_contract.py -k ground_reference
+python3 -m pytest -q -p no:cacheprovider Rover/my_robot_description/test/test_sim_description.py Perception/marker_detection/test/test_marker_input_health.py
+python3 -m pytest -q -rs -p no:cacheprovider Perception/terrain_geometry/test/test_ground_removal.py
+python3 -m pytest -q -p no:cacheprovider Perception/terrain_geometry/test/test_observation_semantics.py
+```
+
+| Check | Required result |
+| --- | --- |
+| 1. Launch profiles | Both entry points resolve MarsRover1 height and ROI, generic defaults and numeric overrides |
+| 2. Camera contract | Only registered images and calibration use the optical override. A mismatched calibration cannot drive metric poses |
+| 3. Ground split | Native cases run without skips. All expected floor and rock samples are accounted for at three heights, including repeated observations. Disconnected returns, steps and drops remain separate. The terrain callback must produce one rock box and then an empty array on clear ground |
+| 4–5. Geometry | RViz, detection and grid agree on the center and XYZ axes for unevenly sampled and rotated boxes |
+| 6. Inflation | Unknown cells outside inflation stay −1. An inflated unknown cell never becomes zero |
+
+Then follow the [live rover procedure](RUNBOOK.md#5-existing-world-validate-one-branch-at-a-time)
+for real Gazebo sensor headers, TF, raw cloud alignment and the rock/ground
+comparison. A skipped native case leaves the geometry check open.
+
 The package-local tests cover actual processing helpers and node contracts.
 They are not installed mock dependency providers. The optional test-launch
 compatibility check skips when `perception_test_tools` has not been built.
@@ -43,11 +70,10 @@ Stop only the processes started by this validation run.
 
 ## Controlled production message flow
 
-**Current status:** the default Patchwork++ geometry check fails with the existing
-ground-at-base-origin fixture. These commands reproduce the case; they are not a
-passing terrain acceptance recipe. The frontal marker also retains
-`POSE_AMBIGUOUS`, so positive action/landmark acceptance needs a different coherent
-scene. See [the measured results and decision](INTEGRATION_REVIEW.md).
+**Repeat required.** Earlier native runs misclassified floor samples.
+The current ground correction needs fresh evidence for both floor rejection
+and rock retention. The frontal marker has a separate pose ambiguity.
+See [the recorded baseline](INTEGRATION_REVIEW.md).
 
 The existing feeder is `testing/mocks/perception/perception_test_tools`.
 Its layout is owned by the testing agent. Use it as-is or snapshot it into a
@@ -87,9 +113,8 @@ default offset; the current frontal fixture is correctly rejected as ambiguous. 
 and the selected ground backend; these fixtures are not calibrated physical truth.
 
 Additional feeder scenarios already include `ground_only`, `missing_depth`,
-`invalid_cloud` and `dropout`. Ground-only is required to be a valid empty obstacle update (currently failing
-with native Patchwork++ and this fixture);
-invalid cloud/dropout must report unavailable perception and an unknown enabled
+`invalid_cloud` and `dropout`. Ground-only must produce a valid empty obstacle update.
+Invalid cloud/dropout must report unavailable perception and an unknown enabled
 grid. Missing depth must preserve RGB detection/PnP with calibration. A resumed
 stream must recover without restarting production. Inspect both data and health.
 Do not run two feeders simultaneously on the same topics/TF.

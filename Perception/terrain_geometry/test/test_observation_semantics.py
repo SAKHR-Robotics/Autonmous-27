@@ -1,3 +1,5 @@
+from unittest.mock import Mock
+
 import numpy as np
 import pytest
 import rclpy
@@ -5,7 +7,9 @@ from std_msgs.msg import Header
 from sensor_msgs.msg import PointCloud2, PointField
 from rclpy.parameter import Parameter
 from terrain_geometry.costmap_inflation import CostmapInflator
+from terrain_geometry.ground_removal import GroundRemoval
 from terrain_geometry.occupancy_grid import OccupancyGridGenerator
+from terrain_geometry.outlier_filter import xyz_array_to_pointcloud2
 from terrain_geometry.obstacle_features import ObstacleFeatureExtractor
 from terrain_geometry.terrain_node import (
     TerrainGeometryNode, _feature_to_detection3d, _feature_to_grid_obstacle,
@@ -90,13 +94,61 @@ def node():
 
 
 def test_invalid_cloud_does_not_publish_valid_empty(node):
-    observations = []
-    node._publish_empty = lambda *args: observations.append(args)
+    node._local_bbox_pub = Mock()
     cloud = PointCloud2()
     cloud.header.stamp = node.get_clock().now().to_msg()
     node._cloud_callback(cloud)
-    assert observations == []
+    node._local_bbox_pub.publish.assert_not_called()
     assert node._health_ok is False
+
+
+def test_valid_ground_only_clears_debug_clouds_and_ages_tracks(node, monkeypatch):
+    header = Header(frame_id='base_link', stamp=node.get_clock().now().to_msg())
+    floor = np.array([[1., 0., -0.2], [1., 1., -0.2], [2., 0., -0.2]], dtype=np.float32)
+    monkeypatch.setattr(node._tf, "transform_points", lambda points, *args: points)
+    monkeypatch.setattr(node._ground_removal, "segment", lambda points: (points, points[:0]))
+    node._publish_debug_topics = True
+    node._tracker = Mock()
+    node._tracker.update.return_value = []
+    node._local_bbox_pub = Mock()
+    node._voxel_cloud_pub = Mock()
+    node._clustered_cloud_pub = Mock()
+    node._process_cloud(xyz_array_to_pointcloud2(floor, header))
+    assert node._health_ok
+    node._tracker.update.assert_called_once_with([])
+    assert node._local_bbox_pub.publish.call_args.args[0].detections == []
+    for pub in (node._voxel_cloud_pub, node._clustered_cloud_pub):
+        cloud = pub.publish.call_args.args[0]
+        assert cloud.width == 0
+        assert cloud.header == header
+
+
+def test_native_rock_then_clear_floor_through_terrain_callback(node, monkeypatch):
+    scene = pytest.importorskip("perception_test_tools.scene")
+    matrix = np.eye(4)
+    matrix[:3, :3] = scene.OPTICAL_TO_BASE
+    matrix[:3, 3] = scene.MOUNT
+    monkeypatch.setattr(node._tf, "_get_transform_matrix", lambda *args: matrix)
+    height = 0.4282915
+    node._ground_removal = GroundRemoval(sensor_height=height, backend="patchwork")
+    node._local_bbox_pub = Mock()
+    for index, scenario in enumerate(("rocks_and_marker", "ground_only"), start=1):
+        optical, *_ = scene.make_scene(scenario, ground_z_offset=-height)
+        header = Header(frame_id="test_camera_optical_frame", stamp=node.get_clock().now().to_msg())
+        node._cloud_callback(xyz_array_to_pointcloud2(optical, header))
+        assert node._health_ok, node._health_reason
+        assert node._local_bbox_pub.publish.call_count == index
+        result = node._local_bbox_pub.publish.call_args.args[0]
+        assert result.header.frame_id == "base_link"
+        assert result.header.stamp == header.stamp
+        if scenario == "ground_only":
+            assert not result.detections
+        else:
+            rock, = result.detections
+            pos, size = rock.bbox.center.position, rock.bbox.size
+            # One voxel of allowance for downsampling and edge filtering.
+            assert (pos.x, pos.y, pos.z) == pytest.approx((2., 0.6, 0.25 - height), abs=0.05)
+            assert (size.x, size.y, size.z) == pytest.approx((0.4, 0.4, 0.4), abs=0.05)
 
 
 def test_failure_grid_uses_target_frame_and_unknown(node):

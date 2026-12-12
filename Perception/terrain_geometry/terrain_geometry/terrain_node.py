@@ -232,6 +232,7 @@ class TerrainGeometryNode(Node):
             min_range=self._ground_min_range,
             max_range=self._ground_max_range,
             height_threshold=self._ground_height_threshold,
+            ground_plane_tolerance_m=float(self.get_parameter("ground_plane_tolerance_m").value),
             backend=self._ground_removal_backend,
             logger=self.get_logger(),
         )
@@ -414,6 +415,7 @@ class TerrainGeometryNode(Node):
         self.declare_parameter("ground_min_range", 0.2)
         self.declare_parameter("ground_max_range", 10.0)
         self.declare_parameter("ground_height_threshold", 0.15)
+        self.declare_parameter("ground_plane_tolerance_m", 0.015)
         # One of "patchwork", "fallback", "auto" -- see ground_removal.py.
         self.declare_parameter("ground_removal_backend", "auto")
 
@@ -697,7 +699,8 @@ class TerrainGeometryNode(Node):
         healthy = fresh and processing_fresh and self._health_ok
         status.level = DiagnosticStatus.OK if healthy else DiagnosticStatus.ERROR
         status.message = self._health_reason if fresh else "point cloud unavailable or stale"
-        status.values = [KeyValue(key="input_fresh", value=str(fresh)),
+        status.values = [KeyValue(key="ground_backend", value=self._ground_removal.backend_name),
+                         KeyValue(key="input_fresh", value=str(fresh)),
                          KeyValue(key="processing_fresh", value=str(processing_fresh))]
         output = DiagnosticArray()
         output.header.stamp = self.get_clock().now().to_msg()
@@ -814,12 +817,8 @@ class TerrainGeometryNode(Node):
             return
         profiler.mark("ground")
 
-        if obstacle_xyz.shape[0] == 0 and not self._surface_hazards:
-            self._publish_empty(header, ground_xyz)
-            if self._publish_debug_topics:
-                self._ground_cloud_pub.publish(xyz_array_to_pointcloud2(ground_xyz, header))
-            return
-
+        # Keep valid ground-only frames on the normal publication path so
+        # tracking advances and debug clouds clear their previous clusters.
         # --- Voxel downsampling --------------------------------------------
         try:
             voxel_xyz = self._voxel_filter.filter(obstacle_xyz) if len(obstacle_xyz) else obstacle_xyz
@@ -834,13 +833,6 @@ class TerrainGeometryNode(Node):
         else:
             inlier_xyz = voxel_xyz
         profiler.mark("outlier")
-
-        if inlier_xyz.shape[0] == 0 and not self._surface_hazards:
-            self._publish_empty(header, ground_xyz)
-            if self._publish_debug_topics:
-                self._ground_cloud_pub.publish(xyz_array_to_pointcloud2(ground_xyz, header))
-                self._voxel_cloud_pub.publish(xyz_array_to_pointcloud2(inlier_xyz, header))
-            return
 
         # --- DBSCAN clustering ------------------------------------------------
         if self._enable_clustering and len(inlier_xyz):
@@ -909,7 +901,8 @@ class TerrainGeometryNode(Node):
                 xyz_and_colors_to_pointcloud2(inlier_xyz, colors, header)
             )
 
-        self._health_ok, self._health_reason = True, "valid obstacle observation"
+        self._health_ok = True
+        self._health_reason = "valid obstacle observation" if features else "valid observation: no obstacles"
         self._last_processing_time = self.get_clock().now().nanoseconds * 1e-9
         total_ms = profiler.total_ms()
         self.get_logger().info(
@@ -959,30 +952,6 @@ class TerrainGeometryNode(Node):
         summary = self._profiler.format_summary(counts, total_ms)
         stage_breakdown = self._profiler.format_stage_breakdown()
         self.get_logger().info(f"{summary}\nstages: {stage_breakdown}")
-
-    def _publish_empty(self, header: Header, ground_xyz=None) -> None:
-        """Publish empty-but-valid outputs so downstream consumers and
-        RViz2 both reflect "nothing detected" instead of keeping stale
-        data from the previous frame."""
-        self._health_ok, self._health_reason = True, "valid observation: no obstacles"
-        self._last_processing_time = self.get_clock().now().nanoseconds * 1e-9
-        empty_features = ObstacleFeatureArray()
-        empty_features.header = header
-        self._feature_pub.publish(empty_features)
-
-        empty_detections = Detection3DArray()
-        empty_detections.header = header
-        self._local_bbox_pub.publish(empty_detections)
-        if self._publish_to_obstacles_only:
-            self._obstacles_only_pub.publish(empty_detections)
-
-        empty_markers = self._marker_builder.build_marker_array([], header)
-        self._marker_pub.publish(empty_markers)
-
-        if self._enable_costmap:
-            empty_grid_msg, _stats = self._grid_generator.generate([], header, ground_xyz)
-            empty_costmap_msg, _inflation_stats = self._inflator.inflate(empty_grid_msg)
-            self._costmap_pub.publish(empty_costmap_msg)
 
 
 def main(args: list[str] | None = None) -> None:

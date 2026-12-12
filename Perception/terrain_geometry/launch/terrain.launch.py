@@ -82,6 +82,7 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("ground_min_range", default_value="0.2"),
         DeclareLaunchArgument("ground_max_range", default_value="10.0"),
         DeclareLaunchArgument("ground_height_threshold", default_value="0.15"),
+        DeclareLaunchArgument("ground_plane_tolerance_m", default_value="0.015"),
         # One of "patchwork", "fallback", "auto"
         DeclareLaunchArgument("ground_removal_backend", default_value="auto"),
 
@@ -146,7 +147,7 @@ def generate_launch_description() -> LaunchDescription:
         "enable_roi_filter", "roi_min_x", "roi_max_x",
         "roi_min_y", "roi_max_y", "roi_min_z", "roi_max_z",
         "ground_sensor_height", "ground_num_zones", "ground_min_range",
-        "ground_max_range", "ground_height_threshold", "ground_removal_backend",
+        "ground_max_range", "ground_height_threshold", "ground_plane_tolerance_m", "ground_removal_backend",
         "leaf_size_x", "leaf_size_y", "leaf_size_z",
         "enable_radius_outlier_removal", "search_radius", "min_neighbors",
         "outlier_removal_max_workers",

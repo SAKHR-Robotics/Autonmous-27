@@ -1,5 +1,9 @@
 # Perception validation evidence and open decisions
 
+**Historical evidence.** The December MarsRover1 frame, terrain profile,
+ground correction, box and inflation changes have not been tested against
+these measurements yet. See [the current checks](TESTING_GUIDE.md).
+
 Review date: 2026-11-19. Source branch: `TestingValidation`.
 Environment: existing `autonomous27:jazzy` image, ID `d952a9381d1f`, isolated ROS
 network namespaces and scratch build/install directories. The host ROS/Python

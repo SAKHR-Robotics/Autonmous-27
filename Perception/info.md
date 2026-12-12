@@ -3,9 +3,9 @@
 **Read this file first.** This is the consolidated Perception reference for
 agents and operators: scope, processing, packages, nodes, publishers/subscribers,
 TF, configuration, launches, dependency mocks, test commands and pending work.
-Reconciled against source at **`b053825`**, 20 November 2026, branch
-`TestingValidation`. Commands use the unchanged **`autonomous27:jazzy`** Docker
-image and its installed ROS/Python dependencies.
+The MarsRover1 updates on `RoverNewModel` use ROS Jazzy in Docker.
+Measurements from `TestingValidation` in November 2026 predate these changes.
+See [the focused validation commands](TESTING_GUIDE.md#focused-marsrover1-checks).
 
 Use this file for routine operation and integration without rediscovering the
 codebase. Before changing behavior, inspect the affected implementation and
@@ -19,15 +19,15 @@ checking a running system. Historical notes do not supersede this contract.
 | State | Established result or outstanding work |
 | --- | --- |
 | Implemented | Five production ROS packages; independent terrain/marker launches; combined bringup; three production RViz views; input/TF/health checks; stale action-target rejection; optional memory, global marker map, native landmarks and terrain-risk checks |
-| Passed software checks | Most recent production-only live-profile build: eight packages including Rover, worlds and SLAM; five main launch argument inventories expanded; **177 pytest cases passed, one optional feeder check skipped** because the test package was absent. An earlier overlay including the feeder passed all **178** production pytest cases. |
+| Previous software checks | Most recent production-only live-profile build: eight packages including Rover, worlds and SLAM; five main launch argument inventories expanded; **177 pytest cases passed, one optional feeder check skipped** because the test package was absent. An earlier overlay including the feeder passed all **178** production pytest cases. |
 | Prior runtime evidence | Production startup/shutdown, selected invalid-input/dropout recovery, controlled native landmark adapter publication and actual RViz rendering were checked in Docker. These checks do not establish scene accuracy. |
-| Current standalone smoke check | Six-package build (production + Perception feeder), headless combined fixture, live boxes/tracks/diagnostics and dynamic debug-cloud enable passed without Rover, SLAM or PathPlanner. Marker 0 retained flag 128 (POSE_AMBIGUOUS); no new accuracy pass. All four production processing nodes exited cleanly on one launch interrupt. |
-| FAILED: terrain geometry | Patchwork++ labels known synthetic floor points as obstacles. Of 9,120 floor points, 2,173 were rejected at Z=0; even with floor Z=-0.255 m and matching configured height, 605 were rejected. Changing origin height alone did not fix it. The combined rock/floor case also produces incorrect box geometry. |
+| Previous standalone smoke check | Six-package build (production + Perception feeder), headless combined fixture, live boxes/tracks/diagnostics and dynamic debug-cloud enable passed without Rover, SLAM or PathPlanner. Marker 0 retained flag 128 (POSE_AMBIGUOUS); no new accuracy pass. All four production processing nodes exited cleanly on one launch interrupt. |
+| Ground geometry pending recheck | Before correction, native Patchwork++ rejected 2,173 of 9,120 floor returns at Z=0 and 605 at Z=−0.255 m with matching height. The new supported-plane pass needs fresh floor and rock checks at multiple heights. |
 | BLOCKED positive marker acceptance | Existing frontal fixture detects/tracks marker 0 and fuses depth, but retains `POSE_AMBIGUOUS`; action and native landmark gates correctly reject it. Need a suitable non-ambiguous, geometrically consistent scene or recording for a positive camera-to-target/SLAM check. |
 | Completed mock cleanup | Offline generator moved to `testing/mocks/perception/perception_test_tools/perception_test_tools/terrain_scene.py`; runner moved to `testing/benchmarking/perception/perception_benchmark_tools`. No `terrain_geometry.benchmark` remains in production. |
 | Pending investigation | Reproduce ground rejection in the existing Gazebo world/recording; distinguish raw-cloud/TF errors, native segmentation/configuration errors and downstream clustering/box errors. Preserve real rocks while reducing ground false positives. |
-| Missing fixture coverage | Positive marker-action/landmark scene; runtime stale/future input and missing-TF/calibration scenarios beyond existing fixtures; agreed ground/slope/step truth and acceptance tolerances |
-| FAILED: mock-only shutdown | `testing/mocks/perception/perception_test_tools/perception_test_tools/sensor_inputs.py` calls `rclpy.shutdown()` after SIGINT already shut the context down; normal launch stop reproduced `rcl_shutdown already called`, feeder exit 1. Testing-owner follow-up: catch shutdown interruption and use guarded/try_shutdown cleanup. Production nodes stopped cleanly; no testing source was changed here. |
+| Pending fixture checks | Positive marker-action/landmark acceptance using `clear_aruco_nav`; runtime stale/future input and missing-TF/calibration scenarios beyond existing fixtures; agreed ground/slope/step truth and acceptance tolerances |
+| Feeder shutdown | The existing master feeder now calls `rclpy.try_shutdown()`. Repeat Ctrl+C verification in the selected overlay. |
 | Pending integration | Real-world ground/rock geometry accuracy, global marker-map consistency, memory retention/clearing with validated ground, Nav2 marking/clearing and observation-loss policy, RTAB-Map landmark benefit, clock/reset recovery across modules |
 | Decisions/calibration still needed | Measured sensor mounting/intrinsics and marker size, acceptable slope/step/roughness, geometry tolerances and target-computer latency budget. Configured defaults are not measured rover capability limits. |
 
@@ -165,8 +165,8 @@ The combined launcher does not expose every possible remapping/tuning parameter.
 | --- | --- | --- |
 | `/camera/depth/color/points` — `sensor_msgs/msg/PointCloud2` | Camera/Gazebo -> terrain_node | Valid layout with scalar XYZ, finite samples; row padding and endianness handled. Header frame must resolve to terrain target at acquisition time. |
 | `/camera/image_raw` — `sensor_msgs/msg/Image` | Camera/Gazebo -> marker_detection | Supported cv_bridge image encoding; meaningful source frame/stamp; RGB callback drives processing. |
-| `/camera/depth/image_raw` — `sensor_msgs/msg/Image` | Camera/Gazebo -> marker_detection | Registered/aligned to RGB, matching dimensions; `32FC1` metres or `16UC1` / `mono16` scaled by `depth_scale` (default 0.001 m/unit). Renaming a raw topic does not register pixels. |
-| `/camera/camera_info` — `sensor_msgs/msg/CameraInfo` | Camera/Gazebo -> marker_detection | Finite valid intrinsics, positive focal lengths and matching RGB dimensions; incompatible/invalid calibration must not be used for 3D projection/PnP. |
+| `/camera/depth/image_raw` — `sensor_msgs/msg/Image` | Camera/Gazebo -> marker_detection | Registered/aligned to RGB, matching frame and dimensions; `32FC1` metres or `16UC1` / `mono16` scaled by `depth_scale` (default 0.001 m/unit). Renaming a raw topic does not register pixels. |
+| `/camera/camera_info` — `sensor_msgs/msg/CameraInfo` | Camera/Gazebo -> marker_detection | Finite valid intrinsics, positive focal lengths and matching nonempty RGB frame and dimensions; incompatible/invalid calibration must not be used for 3D projection/PnP. |
 | `/clock` — `rosgraph_msgs/msg/Clock` | One simulator/bag clock -> all nodes configured with simulation time | Required only when `use_sim_time=true`; wall-time mocked feeder uses false and supplies no clock. |
 
 ### 4.2 Terrain outputs
@@ -219,10 +219,10 @@ health topics; do not infer their health from an old output message.
 
 | Output / input rule | Consumer requirement |
 | --- | --- |
-| Obstacle boxes | Use `header.frame_id` and acquisition stamp; sizes are X/Y/Z metres. Feature `depth` is X extent, `width` Y extent, `height` Z extent; feature centroid is the arithmetic mean, while an AABB box centre is its min/max midpoint. Do not assume they are identical. Default untracked cluster IDs are not persistent object identity. |
+| Obstacle boxes | Use `header.frame_id` and acquisition stamp; sizes are X/Y/Z metres. Feature `depth` is X extent, `width` Y extent, `height` Z extent; feature centroid is the arithmetic mean, while an AABB box centre is its min/max midpoint. Detection and RViz boxes use the same center, rotation and 1 cm minimum size. The grid uses the enclosing XY rectangle. Feature statistics retain the measured extents. Default untracked cluster IDs are not persistent object identity. |
 | Terrain unavailable versus clear | Valid observed empty arrays mean no detected obstacles in that observation. Missing, malformed, stale or untransformable input means unavailable, not clear. Enabled terrain grid becomes unknown (-1); previous box messages can remain in a consumer's cache. |
 | Terrain timestamps | Input timeout 1 s by default; stale headers and headers more than 0.1 s in the future are rejected. The TF lookup uses observation time. Input receipt and last successful processing freshness are reported separately. |
-| Grid values | Unknown -1, free 0, graded inflated costs up to occupied 100. Observed ground supports clearing/free evidence; unobserved cells remain unknown by default. |
+| Grid values | Unknown -1, free 0, graded inflated costs up to occupied 100. Observed ground supports clearing/free evidence; unobserved cells remain unknown by default. With `inflate_unknown_cells:=true` unseen cells outside the radius remain −1 and those inside receive positive costs. |
 | Memory | Output array frame defaults to `odom`; array header is current publication time, retained detections preserve observation headers. A 5 Hz array is not a new camera observation. TTL defaults to 5 s; source health and each observation's age still matter. Empty local observations do not instantly delete all retained boxes. |
 | Marker RGB/calibration | RGB timeout 1 s; zero/future RGB rejected. CameraInfo receipt-age limit 5 s; invalid info clears previous calibration. No usable calibration means 2D can continue but calibrated 3D/PnP cannot. Missing depth permits calibrated monocular PnP. RGB/depth pairing tolerance defaults to 0.05 s. |
 | Marker tracks | `NEW`, `CONFIRMED`, `DEGRADED`, `LOST`; inspect detection_valid/tracking_valid and flags. A confirmed track is not automatically actionable. Pose/covariance are camera-frame; quaternion order is x,y,z,w, distance metres, positional covariance m². |
@@ -270,7 +270,8 @@ and combined launch have separate per-node parameter-file arguments.
 | `use_sim_time` | true; false for the existing wall-time test feeder / wall-time camera |
 | `terrain_profile` | `generic` by default, `mars_rover1` requires `base_link` and sets height 0.4282915 m and minimum Z −0.73 m |
 | `ground_sensor_height`, `roi_min_z` | `auto` follows the profile, explicit numeric overrides are in metres |
-| `ground_removal_backend` | `auto`, `patchwork` or `fallback` |
+| `ground_removal_backend` | `auto`, `patchwork` or `fallback`. Check `ground_backend` in `/terrain/diagnostics` |
+| `ground_plane_tolerance_m` | 0.015 m, zero disables the native correction for comparisons |
 | `launch_terrain`, `launch_marker_branch` | true, true |
 | `launch_marker_detection`, `launch_marker_tf`, `launch_marker_action` | true each; disabled detector requires another tracked-pose source for its consumers |
 | `launch_marker_mapping`, `launch_landmark_adapter`, `launch_memory` | false each; memory requires terrain in this combined launcher |
@@ -306,6 +307,19 @@ and combined launch have separate per-node parameter-file arguments.
 | Marker map | 5 global confirmations, stale after 30 s, min tracking confidence 0.30, reprojection limit 3 px; reset service only clears the global map |
 | Memory | frame odom, TTL 5 s, association 0.5 m, accepted input age 1 s; ground clearing false. Keep clearing disabled until ground geometry is accepted. |
 | Debug/competition | Normal marker YAML enables debug images and diagnostics; competition profile suppresses images/logging but preserves quality gates. |
+
+Native correction fits a plane to up to 4,096 ground returns. The fit needs
+at least 64 returns, 80% agreement, 0.20 m RMS spread on the narrower axis,
+a rise/run at most 0.35 and a plane with Z at the origin no higher than the tolerance.
+In each connected group of 15 cm cells containing observed in-range plane
+returns, at least six cells and half the group must have native ground support.
+Only returns within tolerance can rejoin the floor. Native ground points
+above twice the tolerance become obstacles where the same cell contains
+at least three floor samples. Stronger slopes or weak support leave native
+labels unchanged. These provisional thresholds require validation against
+both missed rocks and ground clutter. They do not establish traversability.
+Valid clear frames also age tracks and publish empty cluster and voxel debug
+clouds when enabled.
 
 The independent terrain launch exposes all its filter/grid arguments; combined
 bringup intentionally exposes a smaller set. Marker algorithm knobs belong to
@@ -356,20 +370,21 @@ test the consumer, not Perception.
 | Optional test motion TF | odom -> base_link only when synthetic_motion=true; never run alongside real EKF/simulator TF for that edge |
 
 Default feeder is 10 Hz, seed 0, wall time. Its rate/seed can be set as node
-parameters; the wrapper exposes scenario/motion, not every node parameter.
-The fixture floor is at base_link Z=0; rock bounds approximately
+parameters. The launch exposes `rate`, `seed` and `ground_z_offset`.
+The default fixture floor is at base_link Z=0; rock bounds approximately
 X [1.8,2.2], Y [0.4,0.8], Z [0.05,0.45] m, centre (2,0.6,0.25).
 Marker 0 is drawn frontally at nominal optical depth 2 m. This is a deterministic
 fixture, not a physically calibrated multi-sensor scene or accepted rover truth.
 
 | Scenario | Intended check / current limitation |
 | --- | --- |
-| `rocks_and_marker` | Nominal traffic; current native terrain box geometry fails and marker remains ambiguous |
-| `ground_only` | No fabricated obstacle on a known floor; currently fails native ground classification |
+| `rocks_and_marker` | Repeat the native rock geometry check. The frontal marker remains ambiguous |
+| `ground_only` | Require a valid empty observation on the known floor after native correction |
 | `missing_depth` | RGB detection/calibrated monocular PnP can continue without depth fusion; positive pose acceptance is not guaranteed |
 | `invalid_cloud` | All-NaN cloud -> unavailable terrain, enabled grid unknown, no fabricated valid empty observation |
 | `dropout` | Feeder pauses all sensor publication periodically while wall time advances; check stale-input diagnosis and recovery |
 | `turn_occlusion` | Periodic removal/reappearance of marker/rock; inspect tracking transitions and recovery |
+| `clear_aruco_nav` | Tilted marker and shifted rock for a separate positive pose check |
 | `terrain_hazard` | Synthetic raised slope patch; risk decisions need an explicitly configured/accepted gravity and limit profile |
 
 The separate `terrain_scene.synthetic_frames` generator creates offline arrays,
@@ -381,8 +396,8 @@ must not run beside real SLAM. No new mocks are implemented by this handoff.
 ## 7. Run and test Perception alone, without Gazebo
 
 This is the shortest way to see the real production branches process controlled
-inputs. It does not require Rover, SLAM or PathPlanner. Geometry failures in
-section 1 are expected to remain visible, not converted into passing claims.
+inputs. It does not require Rover, SLAM or PathPlanner. Repeat the geometry checks
+in section 1 after building the current source.
 
 ### 7.1 Docker, build and terminal setup
 
@@ -444,9 +459,8 @@ ros2 topic info /perception/obstacles_only --verbose
 
 In RViz use fixed frame base_link, compare test truth/raw points, ground cloud,
 clustered cloud and boxes; add/enable debug displays as needed. The desired
-ground-only result is valid empty boxes with healthy processing. Current native
-ground output fails that geometry condition even when health is OK. Stop A and
-repeat with `scenario:=rocks_and_marker`, requiring the box to match the known
+ground-only result is valid empty boxes with healthy processing. The earlier native
+failure needs a fresh comparison. Stop A and repeat with `scenario:=rocks_and_marker`, requiring the box to match the known
 rock rather than include the floor. Do not change backend to hide the failure.
 
 ### 7.3 Marker branch, local TF and action interface

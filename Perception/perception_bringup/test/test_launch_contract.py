@@ -55,10 +55,12 @@ def test_ground_reference_profile_and_overrides(expand, package, filename):
     assert rover["ground_sensor_height"] == pytest.approx(0.3002915 + 0.128)
     assert rover["roi_min_z"] == -0.73
     custom = settings(terrain_profile="mars_rover1", ground_sensor_height="0.45",
-                      roi_min_z="-0.9", ground_removal_backend="patchwork")
+                      roi_min_z="-0.9", ground_removal_backend="patchwork",
+                      ground_plane_tolerance_m="0.0")
     assert custom["ground_sensor_height"] == 0.45
     assert custom["roi_min_z"] == -0.9
     assert custom["ground_removal_backend"] == "patchwork"
+    assert custom["ground_plane_tolerance_m"] == 0.0
 
 
 def test_terrain_and_marker_pipelines_independent(expand):

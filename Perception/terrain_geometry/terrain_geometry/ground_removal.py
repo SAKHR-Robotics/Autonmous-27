@@ -15,7 +15,9 @@ TWO BACKENDS:
        region-wise plane fitting, so the ground estimate follows local
        terrain instead of assuming one flat plane for the whole scene
        -- while still being fully vectorized C++ under the hood,
-       exposed to Python as a single batched call per cloud.
+       exposed to Python as a single batched call per cloud. A bounded
+       planar consistency pass can repair rejected patches on a well
+       supported floor while keeping elevated returns separate.
     2. A pure-NumPy vectorized concentric slope/height threshold, used
        automatically when `pypatchworkpp` is not installed. Points are
        binned into the same style of concentric range rings; each
@@ -36,6 +38,7 @@ from __future__ import annotations
 from typing import Tuple
 
 import numpy as np
+from scipy.ndimage import label
 
 try:
     import pypatchworkpp
@@ -46,7 +49,7 @@ except ImportError:  # pragma: no cover - environment-dependent
 
 
 class GroundNotFoundError(RuntimeError):
-    """Raised when there are too few points to attempt ground segmentation."""
+    """Raised when segmentation cannot provide a usable XYZ split."""
 
 
 class GroundRemovalConfigError(RuntimeError):
@@ -59,6 +62,84 @@ class GroundRemovalConfigError(RuntimeError):
     the reasoning: a caller that explicitly asked for the production
     backend should never be silently downgraded to the weaker fallback.
     """
+
+
+def _supported_plane(ground: np.ndarray, tolerance: float):
+    """Fit a dominant height plane to native ground only, with bounded work."""
+    if len(ground) < 64:
+        return None
+    sample = ground[np.linspace(0, len(ground) - 1, min(4096, len(ground)), dtype=int)].astype(float)
+    design = np.column_stack((sample[:, :2], np.ones(len(sample))))
+    keep = np.ones(len(sample), dtype=bool)
+    # Trim large residuals from objects that leaked into the native ground set.
+    for _ in range(3):
+        coefficients, _, rank, _ = np.linalg.lstsq(design[keep], sample[keep, 2], rcond=None)
+        if rank != 3:
+            return None
+        a, b, c = coefficients
+        residual = sample[:, 2] - (a * sample[:, 0] + b * sample[:, 1] + c)
+        deviation = np.abs(residual - np.median(residual))
+        keep = deviation <= max(tolerance, 3 * np.median(deviation))
+
+    # Restrict the correction to broad, gently inclined, near-planar scenes.
+    # These checks determine fit applicability, never driving limits.
+    inliers = np.abs(residual) <= tolerance
+    if inliers.mean() < 0.8 or np.hypot(a, b) > 0.35 or c > tolerance:
+        return None
+    spread = np.linalg.eigvalsh(np.cov(sample[inliers, :2], rowvar=False))
+    if spread[0] < 0.2 ** 2:  # at least 20 cm RMS spread on the narrow axis
+        return None
+    return coefficients
+
+
+def _refine_patchwork_split(ground, obstacles, min_range, max_range, tolerance):
+    """Repair a split only where measured, connected returns support the plane."""
+    if tolerance == 0:
+        return ground, obstacles
+    try:
+        plane = _supported_plane(ground, tolerance)
+    except np.linalg.LinAlgError:
+        # A failed optional fit cannot justify changing native labels.
+        return ground, obstacles
+    if plane is None:
+        return ground, obstacles
+
+    # Use a small temporary grid for connectivity only. No inferred floor
+    # samples are added to the output or written to unobserved map cells.
+    cell_size = 0.15
+    radius = int(np.ceil(max_range / cell_size))
+    if radius > 1024:  # bound allocation even for an unusually large custom ROI
+        return ground, obstacles
+    side = 2 * radius + 1
+    xyz = np.concatenate((ground, obstacles))
+    x, y, z = xyz.T
+    distance = np.hypot(x, y)
+    valid = (distance >= min_range) & (distance <= max_range)
+    a, b, c = plane
+    residual = z - (a * x + b * y + c)
+    on_plane = valid & (np.abs(residual) <= tolerance)
+    cells = np.floor(xyz[:, :2] / cell_size).astype(np.int64) + radius
+    indices = np.ravel_multi_index(cells.T, (side, side), mode="clip")
+    floor_counts = np.bincount(indices[on_plane], minlength=side * side)
+    groups, count = label(floor_counts.reshape(side, side) > 0)
+    groups = groups.ravel()
+    native = np.arange(len(xyz)) < len(ground)
+    anchors = np.flatnonzero(np.bincount(indices[native & on_plane]))
+    votes = np.bincount(groups[anchors], minlength=count + 1)
+    areas = np.bincount(groups, minlength=count + 1)
+    # Each connected region needs multiple independent native floor cells.
+    supported = (votes >= 6) & (2 * votes >= areas)
+    supported[0] = False
+    local_support = supported[groups[indices]]
+    recover = ~native & on_plane & local_support
+    # A rock can have low points in the native ground set. Reclaim elevated
+    # points only where the lower floor was actually observed in the same cell.
+    raised = (native & valid & local_support & (floor_counts[indices] >= 3)
+              & (residual > 2 * tolerance))
+    if not (recover.any() or raised.any()):
+        return ground, obstacles
+    refined = (native | recover) & ~raised
+    return xyz[refined], xyz[~refined]
 
 
 class _PatchworkBackend:
@@ -102,7 +183,10 @@ class _PatchworkBackend:
 
         ground_xyz = np.asarray(self._patchwork.getGround(), dtype=np.float32)
         obstacle_xyz = np.asarray(self._patchwork.getNonground(), dtype=np.float32)
-        return ground_xyz, obstacle_xyz
+        for points in (ground_xyz, obstacle_xyz):
+            if points.size and (points.ndim != 2 or points.shape[1] != 3):
+                raise GroundNotFoundError(f"Unexpected Patchwork++ XYZ shape {points.shape}")
+        return ground_xyz.reshape(-1, 3), obstacle_xyz.reshape(-1, 3)
 
 
 class _VectorizedConcentricGroundRemoval:
@@ -214,6 +298,7 @@ class GroundRemoval:
         force_fallback: bool = False,
         backend: str = "auto",
         logger: object | None = None,
+        ground_plane_tolerance_m: float = 0.015,
     ) -> None:
         """Validates parameters and constructs the selected backend.
 
@@ -251,6 +336,8 @@ class GroundRemoval:
                 - "auto" (default): Use Patchwork++ if it is importable
                   and initializes successfully; otherwise use the
                   fallback and emit a clear warning explaining why.
+            ground_plane_tolerance_m: Native-only vertical residual band
+                for measured planar floor recovery. Zero disables refinement.
             logger: Optional object exposing `.warning()` / `.info()` /
                 `.error()`, e.g. an rclpy node logger, used to report
                 which backend was selected (and why, on fallback).
@@ -262,6 +349,13 @@ class GroundRemoval:
                 requested but Patchwork++ is unavailable or fails to
                 initialize.
         """
+        if not np.isfinite(ground_plane_tolerance_m) or ground_plane_tolerance_m < 0:
+            raise ValueError("ground_plane_tolerance_m must be finite and nonnegative.")
+        self.ground_plane_tolerance_m = ground_plane_tolerance_m
+        if not np.isfinite(sensor_height) or sensor_height < 0:
+            raise ValueError("sensor_height must be finite and nonnegative.")
+        if not np.isfinite(min_range) or not np.isfinite(max_range):
+            raise ValueError("Ground ranges must be finite.")
         if num_zones < 1:
             raise ValueError("num_zones must be >= 1.")
         if min_range < 0.0:
@@ -373,8 +467,7 @@ class GroundRemoval:
                   classified as non-ground (obstacles).
 
         Raises:
-            GroundNotFoundError: If the cloud has fewer than 3 points,
-                too few for any meaningful ground estimate.
+            GroundNotFoundError: Too few points or no usable backend output.
         """
         n_points = xyz.shape[0]
         if n_points < 3:
@@ -382,4 +475,10 @@ class GroundRemoval:
                 f"Not enough points ({n_points}) to attempt ground "
                 "segmentation; need at least 3."
             )
-        return self._backend.segment(xyz)
+        ground, obstacles = self._backend.segment(xyz)
+        if not len(ground) and not len(obstacles):
+            raise GroundNotFoundError("Backend returned no classified points.")
+        if self.backend_name != "patchwork++":
+            return ground, obstacles
+        return _refine_patchwork_split(
+            ground, obstacles, self.min_range, self.max_range, self.ground_plane_tolerance_m)
