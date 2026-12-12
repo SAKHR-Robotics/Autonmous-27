@@ -5,6 +5,7 @@
 # Usage:
 #   ./scripts/launch_sim.sh                        # Interactive Menu + World Picker
 #   ./scripts/launch_sim.sh --mode validate        # Empty world + rover only, standalone TF
+#   ./scripts/launch_sim.sh --mode validate --steering independent # Steering angles only
 #   ./scripts/launch_sim.sh --mode prod            # Production (clean TF, for SLAM/Nav2)
 #   ./scripts/launch_sim.sh --mode prod_gui        # Production + New Control Station GUI
 #   ./scripts/launch_sim.sh --mode test            # Standalone Teleop + New Control Station GUI
@@ -54,6 +55,7 @@ MODE=""
 WORLD=""
 TARGET="full"
 GAZEBO_GUI="true"
+STEERING_MODE="locked"
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -63,6 +65,11 @@ while [[ $# -gt 0 ]]; do
             ;;
         --world|-w)
             WORLD="$2"
+            shift 2
+            ;;
+        --steering)
+            [[ $# -ge 2 ]] || { echo "Missing value for --steering" >&2; exit 2; }
+            STEERING_MODE="$2"
             shift 2
             ;;
         --headless)
@@ -123,6 +130,15 @@ if [ -z "$MODE" ]; then
     esac
 fi
 
+if [[ "$STEERING_MODE" != "locked" && "$STEERING_MODE" != "independent" ]]; then
+    echo "--steering must be locked or independent" >&2
+    exit 2
+fi
+if [ "$STEERING_MODE" = "independent" ] && [ "$MODE" != "validate" ]; then
+    echo "Use --mode validate for independent steering tests" >&2
+    exit 2
+fi
+
 if [ "$MODE" = "validate" ] && [ -z "$WORLD" ]; then
     WORLD="empty_with_sensors.sdf"
 fi
@@ -150,7 +166,7 @@ case "$TARGET" in
         if [ "$MODE" = "validate" ]; then
             echo "Launching MarsRover1 validation: $WORLD (no Control Station, SLAM, or navigation)."
             exec ros2 launch my_robot_description gazebo.launch.py \
-                "world:=$WORLD" "gui:=$GAZEBO_GUI" \
+                "world:=$WORLD" "gui:=$GAZEBO_GUI" "steering_mode:=$STEERING_MODE" \
                 publish_map_tf:=true bridge_sim_tf:=true
         elif [ "$MODE" = "test" ]; then
             echo "🚀 Launching MarsRover1 Simulation + New Control Station GUI (Standalone Teleop)..."

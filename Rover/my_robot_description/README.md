@@ -15,7 +15,7 @@ systems are added by `launch/mars_rover1_description.py`.
 | Front camera | One fixed `Camera` link | One generic RGB-D sensor: 640 × 480, configured 30 Hz, 1.5008 rad horizontal field of view, 0.1–10 m clipping range; RGB, depth, camera info, point cloud |
 | IMU | One fixed `IMU` link | One IMU sensor configured at 100 Hz; `/imu/data` |
 | Drive | Four continuous tire joints | Four wheels driven together through Gazebo DiffDrive using `/cmd_vel`; radius 0.128 m, track 0.71044 m |
-| Steering | Four revolute joints, limits ±1.57 rad | Locked at neutral in the generated simulation; no active steering controllers |
+| Steering | Four revolute joints, limits ±1.57 rad | Default locked skid steering; `steering_mode:=independent` enables four position controllers for stationary checks |
 | Wheel feedback | Four tire joints | Joint-state feedback on `/joint_states_gz`; no raw encoder tick publisher |
 | Odometry | No CAD sensor | DiffDrive `/odom`, configured at 50 Hz; model-derived feedback |
 
@@ -36,8 +36,9 @@ Configured sensor rates have not been measured during this cleanup.
   transforms, and bridges sensor/control topics.
 
 The generated description corrects the zero CAD IMU inertia using an
-approximation, rotates CAD forward (-Y) to ROS forward (+X), fixes steering,
-and uses simplified chassis/wheel collisions. Camera/IMU mounting orientation,
+approximation, rotates CAD forward (-Y) to ROS forward (+X), levels the four
+wheel assemblies, selects the steering mode, and uses simplified chassis/wheel
+collisions. Camera/IMU mounting orientation,
 contact stability, motion, and sensor output still require live validation.
 The original chassis STL is an optional local CAD asset; the tracked
 `meshes/sim/Rover.STL` supplies the simulation chassis visual.
@@ -112,3 +113,85 @@ Steering remains locked, and ZED2i output compatibility remains pending.
 Use `bash scripts/launch_sim.sh --mode validate` inside Docker after rebuilding
 and sourcing the overlay. See `../../docker/README.md` for the full entry/build
 sequence; add `--headless` to omit the Gazebo window.
+
+## Wheel contact and independent steering — 12 December 2026
+
+The generated model now levels the steering/wheel assemblies at their average
+CAD axle height, -0.3002915 m. The 0.128 m cylinder radius puts the ground frame
+at -0.4282915 m. The source URDF, export metadata, and mesh files are unchanged.
+This is a simulation geometry correction, not a mechanical revision or suspension.
+
+The corrected locked model settled at z = 0.428290618 m with essentially zero
+roll/pitch and unchanged position between samples about five simulated seconds
+apart. All four calculated collision bottoms lie approximately 0.9 micrometres
+below the plane (solver contact penetration). This is a collision-geometry check
+using the measured world pose, not a contact-sensor force measurement.
+
+### Step 1: check the level model
+
+Inside the normal development container:
+
+```bash
+cd /workspace
+bldpkg my_robot_description worlds
+sros
+bash scripts/launch_sim.sh --mode validate
+```
+
+Close this session with Ctrl+C before starting the next mode.
+
+### Step 2: check one steering motor at a time
+
+```bash
+bash scripts/launch_sim.sh --mode validate --steering independent
+```
+
+Equivalent direct launch (also supported by `spawn_rover.launch.py`):
+
+```bash
+ros2 launch my_robot_description gazebo.launch.py world:=empty_with_sensors.sdf steering_mode:=independent
+```
+
+This mode enables four bounded revolute joints and Gazebo PID position
+controllers. It removes DiffDrive and its propulsion/odometry bridges: wheels
+may roll passively, but no `/cmd_vel` propulsion is supported in this stage.
+Skid steering remains the default in normal launches. The Control Station is
+not opened, and its steering controls have not been connected to this mode.
+
+In a second terminal inside the same container, run `sros`, then command one
+motor in radians (positive is a left turn around +Z):
+
+```bash
+ros2 topic pub --once /mars_rover1/left_front_steering_joint/command std_msgs/msg/Float64 '{data: 0.25}'
+ros2 topic echo /joint_states_gz --once
+```
+
+Return that motor to zero:
+
+```bash
+ros2 topic pub --once /mars_rover1/left_front_steering_joint/command std_msgs/msg/Float64 '{data: 0.0}'
+```
+
+Substitute `right_front_steering_joint`, `left_rear_steering_joint`, or
+`right_rear_steering_joint` in the topic for the other motors. All four measured
+angles appear by joint name on `/joint_states_gz` and are forwarded to
+`/joint_states`/TF. Target angles are not substituted for feedback.
+
+Use angles within ±1.57 rad (about ±90 degrees). A target stays active until
+replaced or the simulation stops. The controller gains are simulation tuning;
+the original CAD steering limits remain 30 Nm effort and 5 rad/s velocity.
+Physical Hall encoder conversion, steering zero calibration/homing, coordinated
+wheel speeds, steering-aware odometry, and GUI steering are later integration
+steps. There is no rocker/bogie change.
+
+For RViz in independent mode, use fixed frame `base_link`; no odom-to-body
+transform is generated by this steering-only configuration.
+
+Validation of this change: both ROS packages built in a disposable Jazzy/Harmonic
+container; the three simulation-description checks and two existing TF/launch
+checks passed (5 total). Live steering commands tested each joint separately at
++0.25 rad, -0.25 rad, and zero, with 2.5 simulated seconds per target. All 12
+readings were within 0.03 rad; the largest observed error was 0.018824 rad
+(about 1.08 degrees). These checks cover small stationary movements, not full
+travel, loaded driving, or hardware motor qualification. Source CAD bytes were
+compared with Git and were identical. No Control Station was started.

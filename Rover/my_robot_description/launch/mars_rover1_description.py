@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Build the MarsRover1 Gazebo description from its CAD export.
 
-The source URDF is not altered at launch time. This test-only model pins the
-steering pivots at zero and replaces detailed collision meshes with simple
-wheel cylinders so the CAD visuals can be tested with Gazebo physics.
+The source URDF is not altered. Simulation levels the wheel mounts, simplifies
+collisions, and selects locked skid steering or independent steering validation.
 """
 
 import os
@@ -13,6 +12,17 @@ import xml.etree.ElementTree as ET
 
 PACKAGE_NAME = 'my_robot_description'
 MODEL_NAME = 'MarsRover1'
+WHEEL_RADIUS = 0.128
+
+# CAD steering/drive pairs, ordered FL, RL, RR, FR.
+WHEEL_JOINT_PAIRS = (('Joint1', 'Joint2'), ('Joint3', 'Joint4'),
+                     ('Joint5', 'Joint6'), ('Joint7', 'Joint8'))
+STEERING_JOINTS = {
+    'Joint1': 'left_front_steering_joint',
+    'Joint3': 'left_rear_steering_joint',
+    'Joint5': 'right_rear_steering_joint',
+    'Joint7': 'right_front_steering_joint',
+}
 
 
 def _child(parent, tag, **attributes):
@@ -31,10 +41,31 @@ def gazebo_system_plugin_path():
 
 
 def build_description(
-        urdf_path, package_share, model_name=MODEL_NAME, enable_sensors=True):
+        urdf_path, package_share, model_name=MODEL_NAME, enable_sensors=True,
+        steering_mode='locked'):
+    if steering_mode not in ('locked', 'independent'):
+        raise ValueError('steering_mode must be locked or independent')
     tree = ET.parse(urdf_path)
     robot = tree.getroot()
     robot.set('name', model_name)
+
+    # The exported wheel mounting heights differ by about 35 mm. Level the
+    # complete steering/wheel assemblies in the generated model, retaining
+    # their average axle height and all source CAD data. These exported origins
+    # rotate only about Z, so their vertical translations add directly.
+    axle_heights = []
+    for steering_name, drive_name in WHEEL_JOINT_PAIRS:
+        steering = robot.find(f"joint[@name='{steering_name}']/origin")
+        drive = robot.find(f"joint[@name='{drive_name}']/origin")
+        axle_heights.append(float(steering.get('xyz').split()[2]) +
+                            float(drive.get('xyz').split()[2]))
+    axle_height = sum(axle_heights) / len(axle_heights)
+    for steering_name, drive_name in WHEEL_JOINT_PAIRS:
+        steering = robot.find(f"joint[@name='{steering_name}']/origin")
+        drive = robot.find(f"joint[@name='{drive_name}']/origin")
+        xyz = steering.get('xyz').split()
+        xyz[2] = f"{axle_height - float(drive.get('xyz').split()[2]):.9f}"
+        steering.set('xyz', ' '.join(xyz))
 
     # Normalize CAD component names to the frame names already consumed by
     # robot_state_publisher, the sensor bridges, and the SLAM stack.
@@ -104,24 +135,29 @@ def build_description(
     _child(adapter, 'child', link='Rover')
     _child(adapter, 'origin', xyz='0 0 0', rpy='0 0 1.57079632679')
 
-    # Wheel mesh bounds and exported wheel centers put the lowest tire contact
-    # about 0.446 m below the CAD root in this fixed-steering test model.
+    # Match the ground frame to the leveled cylindrical tire collisions.
     ET.SubElement(robot, 'link', {'name': 'base_footprint'})
     footprint_joint = ET.SubElement(robot, 'joint', {
         'name': 'base_footprint_joint', 'type': 'fixed'})
     _child(footprint_joint, 'parent', link='base_link')
     _child(footprint_joint, 'child', link='base_footprint')
-    _child(footprint_joint, 'origin', xyz='0 0 -0.446', rpy='0 0 0')
+    _child(footprint_joint, 'origin',
+           xyz=f'0 0 {axle_height - WHEEL_RADIUS:.9f}', rpy='0 0 0')
 
-    # The existing GUI publishes cmd_vel only. Hold CAD steering at neutral
-    # in this temporary Gazebo model; retain the revolute joints in the source.
-    steering_joints = {'Joint1', 'Joint3', 'Joint5', 'Joint7'}
+    # Keep the existing skid-steer profile, or restore the CAD pivots for
+    # individual position-control checks. Positive simulation angles turn left
+    # around ROS +Z; the CAD axes and limits remain unchanged on disk.
     for joint in robot.findall('joint'):
-        if joint.get('name') in steering_joints:
-            joint.set('type', 'fixed')
-            for element in list(joint):
-                if element.tag in {'axis', 'limit'}:
-                    joint.remove(element)
+        if joint.get('name') in STEERING_JOINTS:
+            if steering_mode == 'locked':
+                joint.set('type', 'fixed')
+                for element in list(joint):
+                    if element.tag in {'axis', 'limit'}:
+                        joint.remove(element)
+            else:
+                joint.set('name', STEERING_JOINTS[joint.get('name')])
+                joint.find('axis').set('xyz', '0 0 1')
+                _child(joint, 'dynamics', damping='1.0', friction='0.1')
 
     # Avoid dynamic concave STL collisions. Add a conservative chassis box
     # and cylinders matching the exported wheel bounds (~256 mm diameter,
@@ -147,7 +183,7 @@ def build_description(
                    xyz=f'{wheel_x_centers[name]} 0 0',
                    rpy='0 1.57079632679 0')
             geometry = ET.SubElement(collision, 'geometry')
-            _child(geometry, 'cylinder', radius='0.128', length='0.122')
+            _child(geometry, 'cylinder', radius=str(WHEEL_RADIUS), length='0.122')
 
     # Gazebo Harmonic differential-drive plugin. The lateral track is the
     # CAD X spacing between tire centers; front/rear spacing follows CAD Y.
@@ -169,6 +205,25 @@ def build_description(
     _child(plugin, 'tf_topic').text = f'/model/{model_name}/tf'
     _child(plugin, 'frame_id').text = 'odom'
     _child(plugin, 'child_frame_id').text = 'base_link'
+
+    if steering_mode == 'independent':
+        # Differential-drive odometry/control is invalid with freely steering
+        # wheels. This stage validates steering at rest; there is no propulsion
+        # command or fabricated /odom in this mode.
+        gazebo.remove(plugin)
+        for joint_name in STEERING_JOINTS.values():
+            steering = ET.SubElement(gazebo, 'plugin', {
+                'filename': 'gz-sim-joint-position-controller-system',
+                'name': 'gz::sim::systems::JointPositionController',
+            })
+            _child(steering, 'joint_name').text = joint_name
+            _child(steering, 'topic').text = f'/mars_rover1/{joint_name}/command'
+            for key, value in {
+                'p_gain': '300', 'i_gain': '50', 'd_gain': '10',
+                'i_max': '10', 'i_min': '-10',
+                'cmd_max': '30', 'cmd_min': '-30', 'initial_position': '0',
+            }.items():
+                _child(steering, key).text = value
 
     ET.SubElement(gazebo, 'plugin', {
         'filename': 'gz-sim-joint-state-publisher-system',

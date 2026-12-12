@@ -23,7 +23,7 @@ def test_rover_root_and_gazebo_odometry_match_ekf():
     footprint = description.find("joint[@name='base_footprint_joint']")
     assert footprint.find('parent').attrib['link'] == 'base_link'
     assert footprint.find('child').attrib['link'] == 'base_footprint'
-    assert [float(v) for v in footprint.find('origin').attrib['xyz'].split()] == pytest.approx([0., 0., -.446])
+    assert [float(v) for v in footprint.find('origin').attrib['xyz'].split()] == pytest.approx([0., 0., -.4282915])
     plugin = description.find("gazebo/plugin[@name='gz::sim::systems::DiffDrive']")
     assert plugin.findtext('frame_id') == 'odom'
     assert plugin.findtext('child_frame_id') == 'base_link'

@@ -1,0 +1,52 @@
+"""Check the generated simulation geometry while retaining the CAD export."""
+from pathlib import Path
+import runpy
+import xml.etree.ElementTree as ET
+
+import pytest
+
+PACKAGE = Path(__file__).resolve().parents[1]
+BUILDER = runpy.run_path(str(PACKAGE / 'launch/mars_rover1_description.py'))
+SOURCE = PACKAGE / 'urdf/MarsRover1.urdf'
+
+
+@pytest.mark.parametrize('mode', ['locked', 'independent'])
+def test_level_wheel_contacts_and_source_preserved(mode):
+    before = SOURCE.read_bytes()
+    robot = ET.fromstring(BUILDER['build_description'](
+        str(SOURCE), str(PACKAGE), enable_sensors=False, steering_mode=mode))
+    heights = []
+    for index, (steer_cad, _) in enumerate(BUILDER['WHEEL_JOINT_PAIRS'], 1):
+        tire = f'Tire{index}'
+        drive = next(j for j in robot.findall('joint')
+                     if j.find('child').get('link') == tire)
+        steer_name = (steer_cad if mode == 'locked'
+                      else BUILDER['STEERING_JOINTS'][steer_cad])
+        steer = robot.find(f"joint[@name='{steer_name}']")
+        radius = float(robot.find(
+            f"link[@name='{tire}']/collision/geometry/cylinder").get('radius'))
+        # All CAD assembly rotations are around Z; no vertical component
+        # comes from their wheel collision's lateral center offset at neutral.
+        heights.append(float(steer.find('origin').get('xyz').split()[2]) +
+                       float(drive.find('origin').get('xyz').split()[2]) - radius)
+    assert max(heights) - min(heights) < 1e-9
+    footprint_z = float(robot.find(
+        "joint[@name='base_footprint_joint']/origin").get('xyz').split()[2])
+    assert heights == pytest.approx([footprint_z] * 4, abs=1e-9)
+    assert SOURCE.read_bytes() == before
+
+
+def test_independent_steering_has_feedback_joints_and_no_diff_drive():
+    robot = ET.fromstring(BUILDER['build_description'](
+        str(SOURCE), str(PACKAGE), steering_mode='independent'))
+    assert robot.find("gazebo/plugin[@name='gz::sim::systems::DiffDrive']") is None
+    controllers = robot.findall(
+        "gazebo/plugin[@name='gz::sim::systems::JointPositionController']")
+    assert {p.findtext('joint_name') for p in controllers} == set(
+        BUILDER['STEERING_JOINTS'].values())
+    for name in BUILDER['STEERING_JOINTS'].values():
+        joint = robot.find(f"joint[@name='{name}']")
+        assert joint.get('type') == 'revolute'
+        assert joint.find('axis').get('xyz') == '0 0 1'
+        assert float(joint.find('limit').get('lower')) == pytest.approx(-1.57)
+        assert float(joint.find('limit').get('upper')) == pytest.approx(1.57)
