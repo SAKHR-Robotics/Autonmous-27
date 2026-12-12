@@ -199,14 +199,19 @@ def launch_setup(context, *args, **kwargs):
         (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/points', '/camera/depth/color/points'),
     ]
 
-    if steering_mode == 'independent':
-        bridge_arguments = [arg for arg in bridge_arguments
-                            if not arg.startswith(('/cmd_vel@', '/odom@'))]
+    if steering_mode != 'locked':
+        bridge_arguments.remove('/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist')
+        if steering_mode == 'independent':
+            bridge_arguments.remove('/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry')
         for joint_name in model_builder['STEERING_JOINTS'].values():
             topic = f'/mars_rover1/{joint_name}/command'
             bridge_arguments.append(f'{topic}@std_msgs/msg/Float64]gz.msgs.Double')
 
-    if bridge_sim_tf and steering_mode == 'locked':
+            if steering_mode == 'coordinated':
+                drive_topic = topic.replace('_steering_', '_wheel_')
+                bridge_arguments.append(f'{drive_topic}@std_msgs/msg/Float64]gz.msgs.Double')
+
+    if bridge_sim_tf and steering_mode != 'independent':
         bridge_arguments.append(f'/model/MarsRover1/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V')
         bridge_remappings.append((f'/model/MarsRover1/tf', '/tf'))
 
@@ -268,6 +273,10 @@ def launch_setup(context, *args, **kwargs):
     if publish_map_tf:
         nodes.append(map_to_odom_node)
 
+    if steering_mode == 'coordinated':
+        nodes.append(Node(package='my_robot_description', executable='coordinated_drive.py',
+                          parameters=[model_builder['drive_parameters'](robot_description_xml)],
+                          output='screen', on_exit=Shutdown()))
     return nodes
 
 
@@ -296,8 +305,8 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'steering_mode', default_value='locked', choices=['locked', 'independent'],
-            description='locked: skid drive; independent: steering tests without propulsion/odometry'
+            'steering_mode', default_value='locked', choices=['locked', 'independent', 'coordinated'],
+            description='Skid drive, stationary steering checks or coordinated four-wheel drive'
         ),
         DeclareLaunchArgument(
             'gui', default_value='true', choices=['true', 'false'],
