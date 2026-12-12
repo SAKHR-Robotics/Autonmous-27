@@ -252,7 +252,7 @@ source such as a planner during this check.
 Terminal B:
 
 ```bash
-ros2 launch terrain_geometry terrain.launch.py use_sim_time:=true \
+ros2 launch terrain_geometry terrain.launch.py use_sim_time:=true terrain_profile:=mars_rover1 \
   enable_costmap:=true publish_debug_topics:=true
 ```
 
@@ -260,6 +260,14 @@ Terminal C:
 
 ```bash
 ros2 launch terrain_geometry rviz.launch.py use_sim_time:=true fixed_frame:=base_link
+```
+
+In D, verify that the processing height is `0.4282915` and the lower ROI
+limit is `-0.73` metres. These settings apply to the current MarsRover1 model.
+
+```bash
+ros2 param get /terrain_node ground_sensor_height
+ros2 param get /terrain_node roi_min_z
 ```
 
 Enable `Robot Model`, `Debug Ground Cloud`, `Debug Clustered Cloud` and `Terrain
@@ -353,7 +361,7 @@ Stop B/C before switching to combined startup.
 With A still running, start in B:
 
 ```bash
-ros2 launch perception_bringup perception.launch.py use_sim_time:=true \
+ros2 launch perception_bringup perception.launch.py use_sim_time:=true terrain_profile:=mars_rover1 \
   launch_rviz:=true enable_costmap:=true publish_debug_topics:=true
 ```
 

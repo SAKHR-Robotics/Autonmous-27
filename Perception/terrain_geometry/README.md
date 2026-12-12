@@ -24,6 +24,21 @@ ros2 launch terrain_geometry terrain.launch.py use_sim_time:=false enable_costma
 ros2 launch terrain_geometry rviz.launch.py use_sim_time:=false
 ```
 
+For the current MarsRover1 simulation, use this command with Gazebo running.
+
+```bash
+ros2 launch terrain_geometry terrain.launch.py terrain_profile:=mars_rover1 use_sim_time:=true
+```
+
+The cloud is transformed to `base_link` before segmentation. This profile sets
+`ground_sensor_height:=0.4282915` m from the level wheel contact geometry
+(0.3002915 m axle offset plus 0.128 m radius). It sets `roi_min_z:=-0.73` m
+to leave about 30 cm of processing margin below level ground. The profile
+requires `target_frame:=base_link`. This margin does not define a safe drop.
+For other frames or fixtures use the default `generic` profile (0.2 m, −0.5 m).
+Explicit numeric values override the two profile settings independently.
+Both launchers accept `ground_removal_backend:=patchwork` to require native processing.
+
 `terrain.launch.py` starts only the terrain node. `obstacle_memory.launch.py`
 starts only memory; it requires current box observations and odometry TF.
 `rviz.launch.py` starts only RViz. The deprecated

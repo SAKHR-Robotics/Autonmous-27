@@ -24,7 +24,10 @@ Pass time explicitly in validation commands. All selected nodes use that value.
 marker stage switches and their individual `*_params_file` arguments are forwarded
 to the marker package. `memory_params_file` configures optional memory. Camera
 input topics, target frame and risk parameters are declared launch arguments.
-Use the independent terrain launch for the full filter-tuning surface.
+For MarsRover1, add `terrain_profile:=mars_rover1` with `target_frame:=base_link`.
+Both launches accept `ground_sensor_height` and `roi_min_z` (default `auto`
+uses the profile) and `ground_removal_backend`. The default profile is `generic`.
+See the [terrain settings](../terrain_geometry/README.md) for geometry and overrides.
 
 Memory in the combined launch requires the terrain branch. When selected,
 terrain stops publishing obstacle updates on `/perception/obstacles_only` and
@@ -35,7 +38,7 @@ Missing localization is never replaced by fabricated TF.
 
 ```bash
 # Processing plus combined RViz:
-ros2 launch perception_bringup perception.launch.py use_sim_time:=true launch_rviz:=true
+ros2 launch perception_bringup perception.launch.py terrain_profile:=mars_rover1 use_sim_time:=true launch_rviz:=true
 # Combined RViz only:
 ros2 launch perception_bringup rviz.launch.py use_sim_time:=true
 ```
