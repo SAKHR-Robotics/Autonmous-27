@@ -5,6 +5,7 @@ A successful action whose path collides with scenario truth fails validation.
 """
 import argparse
 import json
+import math
 import time
 from pathlib import Path
 
@@ -61,7 +62,7 @@ def main(args=None):
                 image = np.full((240, 240), 255, dtype=np.uint8)
                 image[:, 119:122] = 0
                 if gap:
-                    center, half = 60, int(gap / 0.05 / 2)
+                    center, half = 60, round(gap / 0.05 / 2)
                     image[240-center-half:240-center+half, 119:122] = 255
                 Image.fromarray(image).save(root / (label + '.pgm'))
                 spec = {'image': label + '.pgm', 'resolution': 0.05,
@@ -82,16 +83,25 @@ def main(args=None):
                 handle = wait(planner.send_goal_async(goal))
                 if not handle.accepted:
                     raise RuntimeError('Planner rejected the request')
-                result = wait(handle.get_result_async(), 20)
+                record['goal_id'] = bytes(handle.goal_id.uuid).hex()
+                try:
+                    result = wait(handle.get_result_async(), 20)
+                except TimeoutError:
+                    wait(handle.cancel_goal_async(), 5)
+                    raise
                 elapsed = time.monotonic() - started
                 path = [[p.pose.position.x, p.pose.position.y, yaw(p.pose.orientation)]
                         for p in result.result.path.poses]
-                record.update(goal_id=bytes(handle.goal_id.uuid).hex(), status=result.status,
+                record.update(status=result.status,
                               error_code=result.result.error_code, latency_sec=elapsed,
                               swept_collision=swept_collision(path, str(map_file)), path=path)
                 record['validation_pass'] = (
-                    result.status == 4 and record['swept_collision'] is False
-                    if label == 'wide-passage' else result.status == 6 and not path)
+                    result.status == 4 and len(path) >= 2 and record['swept_collision'] is False
+                    and math.hypot(path[0][0] + 3, path[0][1] + 3) <= 0.35
+                    and math.hypot(path[-1][0] - 3, path[-1][1] + 3) <= 0.50
+                    if label == 'wide-passage' else
+                    result.status == 6 and not path
+                    and result.result.error_code == ComputePathToPose.Result.NO_VALID_PATH)
                 record['outcome'] = 'PASS' if record['validation_pass'] else 'FAIL'
             except Exception as error:
                 record['error'] = str(error)

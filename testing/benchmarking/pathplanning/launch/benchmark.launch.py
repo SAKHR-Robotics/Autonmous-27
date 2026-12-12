@@ -28,6 +28,8 @@ def launch_setup(context, *args, **kwargs):
     start_mocks_str = LaunchConfiguration('start_mocks').perform(context).lower()
     legacy_str = LaunchConfiguration('legacy').perform(context).lower()
 
+    if start_mocks_str == 'true' and use_sim_time_str == 'true':
+        raise ValueError('The isolated mocked planner uses wall time. Select use_sim_time:=false.')
     if clean_str == 'true':
         raise ValueError('--clean is disabled: stop only processes owned by your validation run')
 

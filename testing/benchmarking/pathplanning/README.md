@@ -10,7 +10,7 @@ separates passing checks from failed navigation gates and blocked integration.
 
 | Entry point | Behavior |
 | --- | --- |
-| `scenario_benchmark_runner` | Action-correlated multi-scenario Two-Tier benchmarker (`planner_only`, `nav_closed_loop`, `mixed`); awaits `ComputePathToPose`, `NavigateToPose`, and `NavigateThroughPoses`, checks `0.90 × 0.70 m` `swept_collision()` on independent YAML/PGM truth maps, runs negative/cancel/stale-input gates, and writes v2.0.0 JSON, CSV, HTML, MD, optional PDF, and PNG overlays to `--output-dir` outside source |
+| `scenario_benchmark_runner` | Action-correlated multi-scenario Two-Tier benchmarker (`planner_only`, `nav_closed_loop`, `mixed`); awaits `ComputePathToPose`, `NavigateToPose`, and `NavigateThroughPoses`, checks `1.12 × 0.84 m` `swept_collision()` on independent YAML/PGM truth maps, runs negative/cancel/stale-input gates, and writes v2.0.0 JSON, CSV, HTML, MD, optional PDF, and PNG overlays to `--output-dir` outside source |
 | `navigation_probe` | Single-shot Nav2 probe (`plan`, `navigate`, `navigate_through_poses`); records `goal_id`, terminal status, latency, swept clearance, raw motion observations, and embedded `schema_v2` block |
 | `planner_map_probe` | Generates independent barrier maps (`blocked-wall`, `too-narrow`, `wide-passage`), requests planning only, and checks swept rectangular geometry |
 | `benchmark.launch.py` | Launches `mocked_planner.launch.py` (unless `start_mocks:=false`) and runs `scenario_benchmark_runner` into `output_dir` (default `/tmp/pathplanner_benchmark`); rejects `clean:=true` |
@@ -36,7 +36,7 @@ ros2 run global_path_benchmarking scenario_benchmark_runner \
 
 # Or single-shot probe / independent barrier check
 ros2 run global_path_benchmarking navigation_probe \
-  --mode navigate --goal 2 -1 0 --timeout 45 --output /validation/navigation.json
+  --mocked --mode navigate --goal 2 -1 0 --timeout 45 --output /validation/navigation.json
 ros2 run global_path_benchmarking planner_map_probe --output-dir /validation/map-probe
 
 # Unit & runtime checks
@@ -51,9 +51,12 @@ ros2 launch global_path_benchmarking benchmark.launch.py \
   mode:=nav_closed_loop output_dir:=/validation/pp_suite
 ```
 
-The negative gates (`blocked_wall`, `too_narrow_0_6m`) and `stale_input_stop` (`PP10`/`PP11`)
-intentionally return `FAIL` (exit code 1) until the underlying production Smac boundary and
-stale-input stopping behaviors are resolved. ReportLab remains optional for positive PDF export.
+Use `--mocked` on single probes for the isolated profile. Undeclared sources
+are marked unknown. The exit code follows the recorded gate outcome, including
+intentional cancellation. The [boundary and stale-input procedure](../../../PathPlanning/info.md#f-check-the-boundary-and-stop-and-resume-behavior)
+requires an explicit no-path error for blocked routes and zero commands during
+a freeze, followed by motion and completion on the original active goal.
+ReportLab remains optional for PDF export.
 
 ## Legacy evaluator and reports
 

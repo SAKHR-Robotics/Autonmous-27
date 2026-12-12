@@ -22,6 +22,7 @@ VALID_OUTCOMES = (
 )
 
 VALID_DEP_SOURCES = (
+    "UNKNOWN",
     "REAL",
     "MOCK",
     "GAZEBO",

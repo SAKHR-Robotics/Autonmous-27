@@ -91,10 +91,10 @@ def test_unknown_space_policy_and_clearance(tmp_path):
     assert swept_collision(path, str(tmap), allow_unknown=False) is True
     assert swept_min_clearance(path, str(tmap), allow_unknown=False) == 0.0
     assert swept_collision(path, str(tmap), allow_unknown=True) is False
-    # Add real wall at col 35 (x=3.55 m); path ends at x=3.0 (half-length 0.45 -> front at 3.45 -> ~0.05 m)
+    # Wall starts at 3.5 m. The 1.12 m body ends at 2.5 + 0.56 = 3.06 m.
     tmap_wall = _truth_yaml(tmp_path, wall_col=35)
     clearance = swept_min_clearance([(1.0, 2.0, 0.0), (2.5, 2.0, 0.0)], str(tmap_wall))
-    assert clearance is not None and clearance > 0.5
+    assert clearance == pytest.approx(0.44)
     avg_c, tot_c = sample_truth_map_cost(path, str(tmap_wall))
     assert avg_c == pytest.approx(0.0) and tot_c == pytest.approx(0.0)
 
@@ -137,6 +137,31 @@ def test_materialize_truth_and_dynamic_obstacle_maps(tmp_path):
         tmp_path / "maps" / "dyn_test_dynamic.yaml",
     )
     assert swept_collision([(-3.0, -2.0, 0.0), (-1.0, -2.0, 0.0)], str(dyn_yaml)) is True
+
+
+@pytest.mark.parametrize("error,expected", [(202, "FAIL"), (207, "FAIL"), (208, "PASS")])
+def test_blocked_route_requires_no_valid_path(error, expected):
+    record = evaluate_trial_from_observations(
+        {"id": "blocked_wall", "category": "negative_infeasible"},
+        "planner_only", _cfg(), {"terminal_state": "ABORTED", "error_code": error}, _prov())
+    assert record["outcome"] == expected
+
+
+@pytest.mark.parametrize("during,terminal,expected", [
+    ([], "SUCCEEDED", "INCOMPLETE"),
+    ([(2.5, 0.0, 0.1, 0.0)], "SUCCEEDED", "FAIL"),
+    ([(2.5, 0.0, 0.0, 0.0)], "CANCELED", "FAIL"),
+    ([(2.5, 0.0, 0.0, 0.0)], "SUCCEEDED", "PASS"),
+])
+def test_stale_gate_requires_stop_and_resume(during, terminal, expected):
+    record = evaluate_trial_from_observations(
+        {"id": "stale_input_stop", "category": "safety_stale_input"},
+        "nav_closed_loop", _cfg(), {
+            "terminal_state": terminal, "fault_start": 1.0, "restored_at": 3.0,
+            "post_fault_commands": during,
+            "cmd_history": [(0.1, 0.4, 0., 0.), *during, (3.2, 0.5, 0., 0.)],
+        }, _prov())
+    assert record["outcome"] == expected
 
 
 def test_trial_evaluation_p05_p08_pp11(tmp_path):
@@ -219,7 +244,7 @@ def test_trial_evaluation_p05_p08_pp11(tmp_path):
             "t_initial_response": 0.2,
             "t_terminal_result": 4.0,
             "cmd_history": cmds,
-            "odom_history": odom,
+            "truth_odom_history": odom,
             "cmd_vel_publishers": 1,
         },
         prov,

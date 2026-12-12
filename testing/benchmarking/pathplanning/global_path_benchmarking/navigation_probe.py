@@ -13,6 +13,10 @@ from global_path_benchmarking.report_generator import calculate_control_metrics
 from global_path_benchmarking.schema import build_provenance, build_trial_record, gate
 
 
+ROVER_LENGTH_M = 1.12
+ROVER_WIDTH_M = 0.84
+
+
 def yaw(q):
     return math.atan2(2 * (q.w * q.z + q.x * q.y),
                       1 - 2 * (q.y * q.y + q.z * q.z))
@@ -73,12 +77,12 @@ def _interpolate_se2_samples(poses, resolution, length, width):
     return samples
 
 
-def swept_collision(path, map_file, length=0.9, width=0.7, allow_unknown=False):
+def swept_collision(path, map_file, length=ROVER_LENGTH_M, width=ROVER_WIDTH_M, allow_unknown=False):
     """Conservative rectangle sweep against independent occupancy cells.
 
     Interpolate SE2 segments at <= quarter-cell motion, enlarge each rectangle
     by the maximum motion to its nearest sample, and test cell overlap by SAT.
-    Unknown/outside cells are blocked unless allow_unknown=True. A returned False
+    Outside is always blocked. Unknown cells are blocked unless allow_unknown=True. A returned False
     is relative to this supplied 2D map/footprint only; it is not a physical
     safety certification.
     """
@@ -118,7 +122,7 @@ def swept_collision(path, map_file, length=0.9, width=0.7, allow_unknown=False):
     return False
 
 
-def swept_min_clearance(path, map_file, length=0.9, width=0.7, allow_unknown=False):
+def swept_min_clearance(path, map_file, length=ROVER_LENGTH_M, width=ROVER_WIDTH_M, allow_unknown=False):
     """Minimum distance (meters) from swept footprint to occupied truth cells."""
     collided = swept_collision(path, map_file, length=length, width=width, allow_unknown=allow_unknown)
     if collided is None:
@@ -185,8 +189,8 @@ def evaluate_plan_geometry(
     goal_xy=None,
     truth_map=None,
     reference_path=None,
-    length=0.9,
-    width=0.7,
+    length=ROVER_LENGTH_M,
+    width=ROVER_WIDTH_M,
     allow_unknown=False,
     start_tol=0.35,
     goal_tol=0.50,
@@ -344,16 +348,24 @@ def main(args=None):
     parser.add_argument('--truth-map', help='Independent scenario map YAML, not a Nav2 output')
     parser.add_argument('--allow-unknown', action='store_true')
     parser.add_argument('--expected-infeasible', action='store_true')
+    parser.add_argument('--mocked', action='store_true',
+                        help='Declare the isolated PathPlanner mock profile for this run')
     parser.add_argument('--odom-topic', default='/odometry/filtered')
     parser.add_argument('--truth-odom-topic', default='')
     parser.add_argument('--cmd-vel-topic', default='/cmd_vel')
-    parser.add_argument('--footprint-length', type=float, default=0.9)
-    parser.add_argument('--footprint-width', type=float, default=0.7)
+    parser.add_argument('--footprint-length', type=float, default=ROVER_LENGTH_M)
+    parser.add_argument('--footprint-width', type=float, default=ROVER_WIDTH_M)
     parser.add_argument('--seed', type=int, default=0)
     parser.add_argument('--use-sim-time', action='store_true')
     parser.add_argument('--output', required=True)
     options = parser.parse_args(args)
 
+    if options.expected_infeasible and (options.mode != 'plan' or options.cancel_after is not None):
+        parser.error('--expected-infeasible requires a planning request without cancellation')
+    if options.cancel_after is not None and options.cancel_after >= options.timeout:
+        parser.error('--cancel-after must precede the action timeout')
+    if options.mocked and not options.truth_odom_topic:
+        options.truth_odom_topic = '/testing/mock_rover/truth_odom'
     waypoints = _parse_waypoints(options.waypoints) if options.waypoints else []
     if options.mode == 'navigate_through_poses':
         if not waypoints:
@@ -406,7 +418,7 @@ def main(args=None):
         'executed_swept_collision': None,
         'executed_min_clearance_m': None,
         'position_error_m': None,
-        'motion_source': options.odom_topic,
+        'motion_source': options.truth_odom_topic or options.odom_topic,
         'truth_map': options.truth_map,
         'timing_basis': 'monotonic end-to-end action latency',
     }
@@ -495,7 +507,7 @@ def main(args=None):
                     record['swept_min_clearance_m'] = plan_geom['swept_min_clearance_m']
                     record['plan_metrics'] = plan_geom
 
-                trace_source = truth_odometry if truth_odometry else odometry
+                trace_source = truth_odometry if options.truth_odom_topic else odometry
                 if odometry:
                     record['odometry_frame'] = odometry[-1][1].header.frame_id
                     try:
@@ -508,7 +520,7 @@ def main(args=None):
                         [t - started, m.pose.pose.position.x, m.pose.pose.position.y, yaw(m.pose.pose.orientation)]
                         for t, m in odometry
                     ]
-                if trace_source and options.truth_map:
+                if options.mode != 'plan' and truth_odometry and options.truth_map:
                     exec_se2 = [
                         (m.pose.pose.position.x, m.pose.pose.position.y, yaw(m.pose.pose.orientation))
                         for _, m in trace_source
@@ -570,11 +582,10 @@ def main(args=None):
                     )
 
         # Build embedded v2.0.0 schema record
+        # ROS topic names do not establish which implementation produced them.
+        source = 'MOCK' if options.mocked else 'UNKNOWN'
         dep_manifest = {
-            'map': 'MOCK' if options.truth_map else 'REAL',
-            'localization': 'MOCK' if 'mock' in options.odom_topic else 'REAL',
-            'perception': 'MOCK',
-            'rover_plant': 'MOCK' if not options.truth_odom_topic else 'GAZEBO',
+            'map': source, 'localization': source, 'perception': source, 'rover_plant': source,
             'clock': 'SIM' if options.use_sim_time else 'WALL',
         }
         eval_mode = 'planner_only' if options.mode == 'plan' else 'nav_closed_loop'
@@ -588,7 +599,10 @@ def main(args=None):
         )
         gates = {}
         if options.expected_infeasible:
-            rejected = record['terminal'] == 'ABORTED' and not record.get('path')
+            codes = ComputePathToPose.Result
+            rejected = (record['terminal'] == 'ABORTED' and not record.get('path')
+                        and record['error_code'] in (codes.NO_VALID_PATH, codes.GOAL_OUTSIDE_MAP,
+                                                     codes.GOAL_OCCUPIED))
             gates['expected_infeasible_rejected'] = gate(
                 rejected if record['terminal'] not in ('UNAVAILABLE', 'SERVER_UNAVAILABLE') else None,
                 f"terminal={record['terminal']}, path_len={len(record.get('path') or [])}",
@@ -605,18 +619,25 @@ def main(args=None):
                 True if record['terminal'] == 'SUCCEEDED' else (None if record['terminal'] in ('SERVER_UNAVAILABLE', 'UNAVAILABLE') else False),
                 f"terminal={record['terminal']}, error_code={record.get('error_code')}",
             )
-            if options.truth_map and record.get('swept_collision') is not None:
+            if options.mode == 'plan':
+                geometry = record.get('plan_metrics', {})
+                gates['valid_plan_geometry'] = gate(geometry.get('valid_geometry'), 'Returned action path')
+                gates['endpoints_within_tolerance'] = gate(geometry.get('endpoints_valid'), 'Requested endpoints')
+            if options.truth_map:
                 gates['swept_collision_free'] = gate(
-                    record['swept_collision'] is False,
+                    None if record['swept_collision'] is None else not record['swept_collision'],
                     f"swept_min_clearance_m={record.get('swept_min_clearance_m')}",
                 )
-            if options.mode != 'plan' and options.truth_map and record.get('executed_swept_collision') is not None:
+            if options.mode != 'plan' and options.truth_map:
                 gates['executed_swept_collision_free'] = gate(
-                    record['executed_swept_collision'] is False,
+                    None if record['executed_swept_collision'] is None else not record['executed_swept_collision'],
                     f"executed_min_clearance_m={record.get('executed_min_clearance_m')}",
                 )
-            if options.mode != 'plan' and record.get('cmd_bounds_ok') is not None:
-                gates['cmd_vel_within_limits'] = gate(record['cmd_bounds_ok'], 'nav2_params limits')
+            if options.mode != 'plan':
+                gates['cmd_vel_within_limits'] = gate(record.get('cmd_bounds_ok'), 'nav2_params limits')
+                gates['single_cmd_vel_publisher'] = gate(
+                    record['cmd_vel_publishers'] == 1 if 'cmd_vel_publishers' in record else None,
+                    options.cmd_vel_topic)
             cat = 'positive_static'
 
         v2_metrics = {
@@ -659,9 +680,7 @@ def main(args=None):
         node.destroy_node()
         rclpy.try_shutdown()
 
-    if options.expected_infeasible:
-        return 0 if record['terminal'] == 'ABORTED' and not record.get('path') else 1
-    return 0 if record['terminal'] == 'SUCCEEDED' and record['swept_collision'] is not True and record['executed_swept_collision'] is not True else 1
+    return 0 if record['schema_v2']['outcome'] == 'PASS' else 1
 
 
 if __name__ == '__main__':

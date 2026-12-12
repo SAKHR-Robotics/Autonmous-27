@@ -29,10 +29,10 @@ def test_rover_geometry_profile_and_fault_injection(ros):
         ]
     )
     try:
-        assert node.rover_length == pytest.approx(0.90)
-        assert node.rover_width == pytest.approx(0.70)
-        assert node.wheel_radius == pytest.approx(0.06)
-        assert node.track_width == pytest.approx(0.49)
+        assert node.rover_length == pytest.approx(1.12)
+        assert node.rover_width == pytest.approx(0.84)
+        assert node.wheel_radius == pytest.approx(0.128)
+        assert node.track_width == pytest.approx(0.71044)
 
         node.odom_pub = Mock()
         node.truth_odom_pub = Mock()

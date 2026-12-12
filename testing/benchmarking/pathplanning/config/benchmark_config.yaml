@@ -2,8 +2,8 @@ evaluation_mode: "nav_closed_loop"  # "planner_only", "nav_closed_loop", "mixed"
 allow_unknown_default: false
 
 footprint:
-  length: 0.90
-  width: 0.70
+  length: 1.12
+  width: 0.84
 
 tolerances:
   start_xy_m: 0.35
@@ -13,7 +13,7 @@ tolerances:
   min_turning_radius_m: 0.80
 
 stale_input_policy:
-  mode: "stop_and_wait_then_cancel"   # "stop_and_wait_then_cancel", "stop_and_cancel", "stop_and_wait"
+  mode: "stop_and_wait"   # "stop_and_wait_then_cancel", "stop_and_cancel", "stop_and_wait"
   max_input_age_s: 1.0
   max_allowed_linear_mps: 0.02
   max_allowed_angular_rps: 0.05
@@ -59,7 +59,7 @@ interfaces:
   
   # Navigation feedback & map topics
   plan_topic: "/plan"
-  local_plan_topic: "/local_plan"
+  local_plan_topic: "/transformed_global_plan"
   map_topic: "/map"
   odom_topic: "/odometry/filtered"
   
@@ -74,11 +74,11 @@ interfaces:
 # 🏎️ Simulation Physics & Physical Actuator Dynamics
 # ==============================================================================
 simulation_physics:
-  wheel_radius: 0.15                  # meters
-  track_width: 0.65                   # meters
+  wheel_radius: 0.128                  # meters
+  track_width: 0.71044                   # meters
   max_linear_accel: 1.2               # m/s^2 (slew rate limit)
   max_angular_accel: 2.0              # rad/s^2 (slew rate limit)
-  max_rpm: 120.0                      # max motor RPM (~1.88 m/s)
+  max_rpm: 120.0                      # max motor RPM (~1.61 m/s)
   deadband_linear: 0.02               # m/s (commands below this produce 0 movement)
   deadband_angular: 0.03              # rad/s
   slip_ratio_linear: 0.15             # 15% longitudinal slip on loose Martian soil
