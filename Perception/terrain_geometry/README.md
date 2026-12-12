@@ -67,7 +67,9 @@ ROI and ground assumptions; configure those deliberately.
 `use_unknown_space=true` is the node/launch default. Only cells containing
 supplied finite observed-ground returns become free; a rectangular ROI is not
 proof that every cell was observed. Obstacle footprints are marked occupied.
-Unobserved/occluded cells remain unknown. `false` explicitly selects the legacy
+Unobserved cells remain unknown by default. With `inflate_unknown_cells:=true`,
+only unseen cells reached by inflation receive a positive cost. Unseen cells
+outside the radius stay at -1. `use_unknown_space:=false` selects the legacy
 fully-free grid initialization and should not be used to hide sensor loss.
 
 Valid ground-only observations publish empty box arrays and an observed-ground
