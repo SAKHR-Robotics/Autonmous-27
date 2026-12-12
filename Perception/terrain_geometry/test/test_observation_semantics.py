@@ -6,13 +6,46 @@ from sensor_msgs.msg import PointCloud2, PointField
 from rclpy.parameter import Parameter
 from terrain_geometry.costmap_inflation import CostmapInflator
 from terrain_geometry.occupancy_grid import OccupancyGridGenerator
-from terrain_geometry.terrain_node import TerrainGeometryNode
+from terrain_geometry.obstacle_features import ObstacleFeatureExtractor
+from terrain_geometry.terrain_node import (
+    TerrainGeometryNode, _feature_to_detection3d, _feature_to_grid_obstacle,
+)
+from terrain_geometry.visualization import ObstacleMarkerBuilder
 from terrain_geometry.tf_transform import CloudFrameTransformer
 
 
 def grid():
     return OccupancyGridGenerator(0.1, 10, 10, 0., 0., 0., 0., use_unknown_space=True,
         known_region_min_x=0., known_region_max_x=1., known_region_min_y=0., known_region_max_y=1.)
+
+
+@pytest.mark.parametrize('rotated', [False, True])
+def test_detection_marker_and_grid_share_asymmetric_box(rotated):
+    points = np.array([[0.15, 0.25, 0.2], [0.16, 0.26, 0.2], [0.75, 0.45, 0.2]])
+    feature, = ObstacleFeatureExtractor().extract_all({4: points})
+    if rotated:  # Rotate a thin, long box by 90 degrees about Z.
+        feature.obb_center = np.array([0.55, 0.45, 0.2])
+        feature.obb_extents = np.array([0.6, 0.2, 0.0])
+        feature.obb_quaternion = (0., 0., np.sqrt(0.5), np.sqrt(0.5))
+
+    header = Header()
+    bbox = _feature_to_detection3d(feature, header).bbox
+    _, cube, label = ObstacleMarkerBuilder().build_marker_array([feature], header).markers
+    assert cube.pose == bbox.center
+    assert cube.scale == bbox.size
+    assert bbox.size.z == pytest.approx(0.01)
+    center = (0.55, 0.45) if rotated else (0.45, 0.35)
+    for pose in (cube.pose, label.pose):
+        assert (pose.position.x, pose.position.y) == pytest.approx(center)
+    np.testing.assert_allclose(feature.centroid, points.mean(axis=0))
+
+    msg, _ = grid().generate([_feature_to_grid_obstacle(feature)], header)
+    expected = np.full((10, 10), -1)
+    if rotated:
+        expected[1:8, 4:7] = 100
+    else:
+        expected[2:5, 1:8] = 100
+    np.testing.assert_array_equal(np.asarray(msg.data).reshape(10, 10), expected)
 
 
 def test_unobserved_rectangle_is_not_free():

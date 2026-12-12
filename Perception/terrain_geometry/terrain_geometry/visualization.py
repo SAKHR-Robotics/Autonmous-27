@@ -26,7 +26,7 @@ lives here -- see `obstacle_features.py` and `terrain_node.py`.
 from __future__ import annotations
 
 from std_msgs.msg import Header
-from geometry_msgs.msg import Point, Pose, Quaternion, Vector3
+from geometry_msgs.msg import Point, Pose
 from visualization_msgs.msg import Marker, MarkerArray
 
 from terrain_geometry.obstacle_features import ObstacleFeature
@@ -57,10 +57,6 @@ class ObstacleMarkerBuilder:
     # How far above the box's top face to float the text label so it
     # doesn't visually overlap the cube itself.
     LABEL_Z_OFFSET = 0.10  # meters
-
-    # A small epsilon floor avoids a degenerate zero-thickness cube for
-    # perfectly planar clusters (e.g. a flat wall segment).
-    MIN_CUBE_DIMENSION = 0.01  # meters
 
     def build_marker_array(
         self, obstacles: list[ObstacleFeature], header: Header
@@ -117,44 +113,12 @@ class ObstacleMarkerBuilder:
         marker.type = Marker.CUBE
         marker.action = Marker.ADD
 
-        has_obb = (
-            obstacle.obb_center is not None
-            and obstacle.obb_extents is not None
-            and obstacle.obb_quaternion is not None
-        )
-
-        pose = Pose()
-        if has_obb:
-            pose.position = Point(
-                x=float(obstacle.obb_center[0]),
-                y=float(obstacle.obb_center[1]),
-                z=float(obstacle.obb_center[2]),
-            )
-            qx, qy, qz, qw = obstacle.obb_quaternion
-            pose.orientation = Quaternion(
-                x=float(qx), y=float(qy), z=float(qz), w=float(qw)
-            )
-            marker.scale = Vector3(
-                x=max(float(obstacle.obb_extents[0]), self.MIN_CUBE_DIMENSION),
-                y=max(float(obstacle.obb_extents[1]), self.MIN_CUBE_DIMENSION),
-                z=max(float(obstacle.obb_extents[2]), self.MIN_CUBE_DIMENSION),
-            )
-        else:
-            pose.position = Point(
-                x=float(obstacle.centroid[0]),
-                y=float(obstacle.centroid[1]),
-                z=float(obstacle.centroid[2]),
-            )
-            pose.orientation.w = 1.0  # Axis-aligned: identity rotation.
-            # AABB extents map directly to cube scale (depth=X, width=Y,
-            # height=Z), matching the ObstacleFeature dimension
-            # convention.
-            marker.scale = Vector3(
-                x=max(obstacle.depth, self.MIN_CUBE_DIMENSION),
-                y=max(obstacle.width, self.MIN_CUBE_DIMENSION),
-                z=max(obstacle.height, self.MIN_CUBE_DIMENSION),
-            )
-        marker.pose = pose
+        box = obstacle.box
+        pos = marker.pose.position
+        rot = marker.pose.orientation
+        pos.x, pos.y, pos.z = map(float, box.center)
+        rot.x, rot.y, rot.z, rot.w = map(float, box.quaternion)
+        marker.scale.x, marker.scale.y, marker.scale.z = map(float, box.size)
 
         r, g, b, a = self.CUBE_COLOR
         marker.color.r = r
@@ -180,18 +144,9 @@ class ObstacleMarkerBuilder:
         marker.type = Marker.TEXT_VIEW_FACING
         marker.action = Marker.ADD
 
-        # Float the label above whichever box is being rendered: the
-        # OBB's own top (center.z + half its z-extent) when present,
-        # otherwise the AABB's top face -- so the label never buries
-        # itself inside a rotated box.
-        if obstacle.obb_center is not None and obstacle.obb_extents is not None:
-            top_z = float(obstacle.obb_center[2]) + float(obstacle.obb_extents[2]) / 2.0
-            label_x = float(obstacle.obb_center[0])
-            label_y = float(obstacle.obb_center[1])
-        else:
-            top_z = float(obstacle.max_point[2])
-            label_x = float(obstacle.centroid[0])
-            label_y = float(obstacle.centroid[1])
+        box = obstacle.box
+        label_x, label_y, label_z = map(float, box.center)
+        top_z = label_z + float(box.axis_aligned_size[2]) / 2.0
 
         pose = Pose()
         pose.position = Point(

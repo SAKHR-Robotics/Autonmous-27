@@ -134,46 +134,27 @@ def _feature_to_grid_obstacle(feature: ObstacleFeature) -> SimpleNamespace:
     just to immediately read it back) purely to satisfy Step 7's
     duck-typed input contract.
     """
+    box = feature.box
+    depth, width, height = map(float, box.axis_aligned_size)
     return SimpleNamespace(
-        centroid=SimpleNamespace(x=float(feature.centroid[0]), y=float(feature.centroid[1])),
-        width=feature.width,
-        height=feature.height,
-        depth=feature.depth,
+        centroid=SimpleNamespace(x=float(box.center[0]), y=float(box.center[1])),
+        width=width, height=height, depth=depth,
     )
 
 
 def _feature_to_detection3d(feature: ObstacleFeature, header: Header) -> Detection3D:
-    """Convert an internal `ObstacleFeature` into a standard `vision_msgs/Detection3D` message."""
+    """Publish the same box as RViz, including its orientation."""
     det = Detection3D()
     det.header = header
     det.id = str(feature.id)
 
+    box = feature.box
     bbox = BoundingBox3D()
-    if feature.obb_center is not None and feature.obb_extents is not None and feature.obb_quaternion is not None:
-        bbox.center.position.x = float(feature.obb_center[0])
-        bbox.center.position.y = float(feature.obb_center[1])
-        bbox.center.position.z = float(feature.obb_center[2])
-        bbox.center.orientation.x = float(feature.obb_quaternion[0])
-        bbox.center.orientation.y = float(feature.obb_quaternion[1])
-        bbox.center.orientation.z = float(feature.obb_quaternion[2])
-        bbox.center.orientation.w = float(feature.obb_quaternion[3])
-        bbox.size.x = float(feature.obb_extents[0])
-        bbox.size.y = float(feature.obb_extents[1])
-        bbox.size.z = float(feature.obb_extents[2])
-    else:
-        # AABB geometric center (center of min and max bounds)
-        bbox.center.position.x = float((feature.min_point[0] + feature.max_point[0]) / 2.0)
-        bbox.center.position.y = float((feature.min_point[1] + feature.max_point[1]) / 2.0)
-        bbox.center.position.z = float((feature.min_point[2] + feature.max_point[2]) / 2.0)
-        bbox.center.orientation.x = 0.0
-        bbox.center.orientation.y = 0.0
-        bbox.center.orientation.z = 0.0
-        bbox.center.orientation.w = 1.0
-        # In base_link: depth=X (longitudinal), width=Y (lateral), height=Z (vertical)
-        bbox.size.x = float(feature.depth)
-        bbox.size.y = float(feature.width)
-        bbox.size.z = float(feature.height)
-
+    pos = bbox.center.position
+    rot = bbox.center.orientation
+    pos.x, pos.y, pos.z = map(float, box.center)
+    rot.x, rot.y, rot.z, rot.w = map(float, box.quaternion)
+    bbox.size.x, bbox.size.y, bbox.size.z = map(float, box.size)
     det.bbox = bbox
     return det
 

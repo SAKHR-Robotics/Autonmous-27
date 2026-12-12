@@ -59,7 +59,10 @@ camera-to-odom/map. Clock reversal clears the terrain transform/tracking state.
 The default target frame is `base_link`: X forward, Y left, Z up, in metres.
 AABB `bbox.size` is X=depth, Y=width, Z=height. The box center is the midpoint of
 its min/max bounds, not necessarily the point-sample centroid. OBB output carries
-its own orientation. Changing `target_frame` also changes coordinate-dependent
+its own orientation. RViz and planning use the same box, with a 1 cm minimum
+dimension for thin surfaces. The grid uses its enclosing XY rectangle, so a
+rotated box may occupy extra cells near the corners. Raw feature dimensions
+and centroid retain the original statistics. Changing `target_frame` also changes coordinate-dependent
 ROI and ground assumptions; configure those deliberately.
 
 ## Valid observations versus unavailable processing
