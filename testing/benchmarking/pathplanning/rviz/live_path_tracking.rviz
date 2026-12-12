@@ -61,13 +61,13 @@ Visualization Manager:
       Line Width: 0.05
       Value: true
     - Class: rviz_default_plugins/Path
-      Name: Local Trajectory (MPPI)
+      Name: Transformed global plan (MPPI debug)
       Topic:
-        Value: /local_plan
+        Value: /transformed_global_plan
       Color: 0; 200; 255
       Line Style: Lines
       Line Width: 0.04
-      Value: true
+      Value: false
     - Class: rviz_default_plugins/MarkerArray
       Name: Moving Rover 3D Body
       Topic:

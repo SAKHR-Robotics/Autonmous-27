@@ -21,8 +21,8 @@ plus optional `publish_array:=true` (`/perception/landmark_detections`).
 ## Shared-rover sensor adapter
 
 `rover_sensor_adapter` is used by `ros2 launch slam_test_tools local_mocked.launch.py`.
-It reuses `pathplanner_mock_tools/mock_rover_sim` (with TF disabled and `0.06 m`
-radius / `0.49 m` track) rather than duplicating another rover plant.
+It reuses `pathplanner_mock_tools/mock_rover_sim` (with TF disabled and `0.128 m`
+radius / `0.71044 m` track) rather than duplicating another rover plant.
 
 | Interface | Type / semantics |
 | --- | --- |

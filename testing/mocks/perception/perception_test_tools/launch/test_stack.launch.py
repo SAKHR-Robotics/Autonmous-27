@@ -25,7 +25,7 @@ def setup(context):
             'seed': LaunchConfiguration('seed'),
             'rate': LaunchConfiguration('rate'),
         }),
-        include('terrain_geometry', 'perception_system.launch.py', {
+        include('perception_bringup', 'perception.launch.py', {
             'use_sim_time': 'false',
             'launch_terrain': 'false' if pipeline == 'markers' else 'true',
             'launch_marker_branch': 'false' if pipeline == 'terrain' else 'true',
@@ -35,6 +35,7 @@ def setup(context):
             'launch_rviz': LaunchConfiguration('launch_rviz'),
             'rviz_config': os.path.join(get_package_share_directory('perception_test_tools'), 'rviz', 'perception_test_view.rviz'),
             'enable_costmap': 'true',
+            'publish_debug_topics': LaunchConfiguration('launch_rviz'),
             'input_pointcloud_topic': '/testing/perception/camera/points',
             'rgb_topic': '/testing/perception/camera/image_raw',
             'depth_topic': '/testing/perception/camera/depth',

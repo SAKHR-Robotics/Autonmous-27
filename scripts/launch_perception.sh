@@ -5,7 +5,7 @@
 # Usage:
 #   ./scripts/launch_perception.sh                     # Interactive Menu
 #   ./scripts/launch_perception.sh --mode prod         # Production (costmap bypass ON, RViz OFF)
-#   ./scripts/launch_perception.sh --mode test         # Standalone (map anchor ON, costmap ON, RViz ON)
+#   ./scripts/launch_perception.sh --mode test         # Standalone (wall time, costmap ON, RViz ON)
 #   ./scripts/launch_perception.sh --node terrain      # Terrain geometry only
 #   ./scripts/launch_perception.sh --node marker       # ArUco marker detection only
 # ==============================================================================
@@ -29,11 +29,17 @@ if [ -f "$WORKSPACE_ROOT/install/setup.bash" ]; then
     source "$WORKSPACE_ROOT/install/setup.bash"
 fi
 
+CLOCK=true
 MODE=""
 NODE="full"
 
 while [[ $# -gt 0 ]]; do
+    [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; exit 2; }
     case "$1" in
+        --use-sim-time)
+            CLOCK="$2"
+            shift 2
+            ;;
         --mode|-m)
             MODE="$2"
             shift 2
@@ -43,7 +49,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         *)
-            shift
+            echo "Unknown option: $1" >&2; exit 2
             ;;
     esac
 done
@@ -68,29 +74,32 @@ if [ -z "$MODE" ] && [ "$NODE" = "full" ]; then
     esac
 fi
 
+[[ "$CLOCK" == true || "$CLOCK" == false ]] || { echo 'Invalid clock' >&2; exit 2; }
+[[ "${MODE:-prod}" == prod || "$MODE" == test ]] || { echo 'Invalid mode' >&2; exit 2; }
 case "$NODE" in
     terrain)
         echo "🪨 Starting Terrain Geometry Pipeline only..."
-        ros2 launch terrain_geometry terrain.launch.py use_sim_time:=true enable_costmap:=false
+        ros2 launch terrain_geometry terrain.launch.py "use_sim_time:=$CLOCK" enable_costmap:=false
         ;;
     marker)
         echo "🏷️ Starting ArUco Marker Branch only..."
-        ros2 launch marker_detection marker_branch.launch.py use_sim_time:=true
+        ros2 launch marker_detection marker_branch.launch.py "use_sim_time:=$CLOCK"
         ;;
     action)
         echo "🎯 Starting Marker Action Interface Node only..."
-        ros2 launch marker_detection marker_action_interface.launch.py use_sim_time:=true
+        ros2 launch marker_detection marker_action_interface.launch.py "use_sim_time:=$CLOCK"
         ;;
-    full|*)
+    full)
         if [ "$MODE" = "test" ]; then
             echo "👁️ Launching Perception in STANDALONE TESTING mode..."
             ros2 launch perception_test_tools test_stack.launch.py pipeline:=all
         else
             echo "👁️ Launching Perception in PRODUCTION mode (Clean defaults for Nav2)..."
-            ros2 launch terrain_geometry perception_system.launch.py \
-                use_sim_time:=true \
+            ros2 launch perception_bringup perception.launch.py \
+                "use_sim_time:=$CLOCK" \
                 enable_costmap:=false \
                 launch_rviz:=false
         fi
         ;;
+    *) echo "Unknown node: $NODE" >&2; exit 2 ;;
 esac

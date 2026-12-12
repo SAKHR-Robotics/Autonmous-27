@@ -81,7 +81,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         *)
-            shift
+            echo "Unknown option: $1" >&2; exit 2
             ;;
     esac
 done
@@ -152,6 +152,10 @@ if [ -z "$WORLD" ]; then
     fi
 fi
 
+case "$MODE" in
+    prod|prod_gui|test|validate|"") ;;
+    *) echo "Unknown mode: $MODE" >&2; exit 2 ;;
+esac
 # Execute selection
 case "$TARGET" in
     world_only)
@@ -162,7 +166,7 @@ case "$TARGET" in
         echo "🎮 Launching New Rover Control Station GUI..."
         exec bash "$SCRIPT_DIR/launch_new_gui.sh" --rover --world "$WORLD"
         ;;
-    full|*)
+    full)
         if [ "$MODE" = "validate" ]; then
             echo "Launching MarsRover1 validation: $WORLD (no Control Station, SLAM, or navigation)."
             exec ros2 launch my_robot_description gazebo.launch.py \
@@ -188,10 +192,11 @@ case "$TARGET" in
         else
             echo "🚀 Launching MarsRover1 Simulation in PRODUCTION mode (Clean TF for EKF/SLAM)..."
             exec ros2 launch my_robot_description gazebo.launch.py \
-                "world:=$WORLD" \
+                "world:=$WORLD" "gui:=$GAZEBO_GUI" \
                 publish_map_tf:=false \
                 publish_camera_tf:=false \
                 bridge_sim_tf:=false
         fi
         ;;
+    *) echo "Unknown target: $TARGET" >&2; exit 2 ;;
 esac

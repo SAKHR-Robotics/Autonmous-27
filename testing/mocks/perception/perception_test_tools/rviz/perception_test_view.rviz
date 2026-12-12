@@ -70,11 +70,11 @@ Visualization Manager:
       History Policy: Keep Last
       Reliability Policy: Reliable
       Value: /robot_description
-    Enabled: true
+    Enabled: false
     Name: Robot Model
     TF Prefix: ''
     Update Interval: 0
-    Value: true
+    Value: false
     Visual Enabled: true
   - Alpha: 0.7
     Binary representation: false
@@ -303,3 +303,8 @@ Visualization Manager:
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz_default_plugins)
       Yaw: 3.14
+Window Geometry:
+  Width: 1320
+  Height: 860
+  X: 0
+  Y: 0

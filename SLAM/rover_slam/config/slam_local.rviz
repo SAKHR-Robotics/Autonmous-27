@@ -19,7 +19,7 @@ Visualization Manager:
       Frame Timeout: 2
     - Class: rviz_default_plugins/RobotModel
       Name: Rover (requires robot_state_publisher)
-      Enabled: true
+      Enabled: false
       Description Source: Topic
       Description Topic:
         Value: /robot_description

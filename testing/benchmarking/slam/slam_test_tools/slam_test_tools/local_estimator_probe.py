@@ -96,7 +96,7 @@ def main(args=None):
                     position_error_m=math.hypot(estimate['x']-truth['x'], estimate['y']-truth['y']),
                     yaw_error_rad=abs(math.atan2(math.sin(estimate['yaw']-truth['yaw']),
                                                 math.cos(estimate['yaw']-truth['yaw'])))))
-        result = dict(profile='nominal zero-noise/zero-slip shared kinematic rover, .06 m radius/.49 m track',
+        result = dict(profile='nominal zero-noise/zero-slip shared kinematic rover, .128 m radius/.71044 m track',
             contracts=contracts, accuracy_verdict='Not established: nominal synthetic consistency only',
             matched_samples=len(matched),
             max_position_error_m=max((s['position_error_m'] for s in matched), default=None),

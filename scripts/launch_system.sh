@@ -1,102 +1,79 @@
 #!/usr/bin/env bash
-# ==============================================================================
-# 🎛️ Master Interactive System Launcher: Autonomous-27 Rover
-# ==============================================================================
-# Unified control dashboard to launch any subsystem in Production or Testing mode,
-# or execute clean system shutdowns.
-# ==============================================================================
-
+# One supervised simulation or wall-clock fixture at a time.
 set -e
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(dirname "$here")"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-
-show_menu() {
-    clear
-    echo "========================================================================"
-    echo "🤖 AUTONOMOUS-27 ROVER: MASTER SYSTEM CONTROL DASHBOARD"
-    echo "========================================================================"
-    echo "📁 Workspace: $WORKSPACE_ROOT"
-    echo "------------------------------------------------------------------------"
-    echo "  [1] 🪐 Simulation: Mars Yard & Rover (Full / New GUI / World Only)"
-    echo "  [2] 🧭 SLAM & State Estimation (Production / Standalone / EKF / RTAB)"
-    echo "  [3] 👁️  Perception (Production / Standalone / Terrain / ArUco)"
-    echo "  [4] 🗺️  Path Planning & Nav2 (Production / Standalone / Bridge)"
-    echo "  [5] 🚀 Full System Stack (All nodes in Production sequence)"
-    echo "  [6] 🎮 New Rover Control Station GUI (World / Map / Controls)"
-    echo "  [7] 🛑 Clean Restart: Kill all zombie Gazebo, ROS 2 & RViz processes"
-    echo "  [8] 🚪 Exit"
-    echo "========================================================================"
+usage() {
+    cat <<'HELP'
+Usage: scripts/launch_system.sh PROFILE [--headless] [--world FILE] [--dry-run]
+  rover       Gazebo + rover + standalone transforms
+  slam        Synthetic wheels and IMU + local EKF
+  perception  Synthetic RGB-D + terrain and marker pipelines
+  planning    Mock map, rover and obstacles + real Nav2
+  full        Gazebo + EKF + RTAB-Map + perception + Nav2
+RViz opens unless --headless is set. Only rover/full accept --world.
+Use an unused ROS_DOMAIN_ID. Stop the session with Ctrl+C.
+HELP
 }
 
-while true; do
-    show_menu
-    read -p "Select module to launch [1-8]: " choice
+if (($# == 0)); then
+    usage
+    echo '1 Simulation menu   2 SLAM menu    3 Perception menu   4 Planning menu'
+    echo '5 Full simulation   6 Control GUI  7 Test profiles     8 Exit'
+    read -rp 'Select [1-8] or enter a profile name: ' choice
     case "$choice" in
-        1)
-            echo ""
-            "$SCRIPT_DIR/launch_sim.sh"
-            break
-            ;;
-        2)
-            echo ""
-            "$SCRIPT_DIR/launch_slam.sh"
-            break
-            ;;
-        3)
-            echo ""
-            "$SCRIPT_DIR/launch_perception.sh"
-            break
-            ;;
-        4)
-            echo ""
-            "$SCRIPT_DIR/launch_planning.sh"
-            break
-            ;;
-        5)
-            echo ""
-            echo "🚀 Launching Full Autonomous Stack in Production Sequence..."
-            echo "Step 1: Simulation (Mars Yard + Rover)..."
-            "$SCRIPT_DIR/launch_sim.sh" --mode prod &
-            sleep 6
-            echo "Step 2: SLAM & State Estimation..."
-            "$SCRIPT_DIR/launch_slam.sh" --mode prod &
-            sleep 4
-            echo "Step 3: Perception..."
-            "$SCRIPT_DIR/launch_perception.sh" --mode prod &
-            sleep 3
-            echo "Step 4: Path Planning & Nav2..."
-            "$SCRIPT_DIR/launch_planning.sh" --mode prod
-            break
-            ;;
-        6)
-            echo ""
-            bash "$SCRIPT_DIR/launch_new_gui.sh" --rover
-            break
-            ;;
-        7)
-            echo ""
-            echo "🛑 Killing zombie Gazebo, Ignition, ROS 2, and RViz processes..."
-            pkill -9 -f gazebo 2>/dev/null || true
-            pkill -9 -f ign 2>/dev/null || true
-            pkill -9 -f gz 2>/dev/null || true
-            pkill -9 -f ros 2>/dev/null || true
-            pkill -9 -f rviz 2>/dev/null || true
-            pkill -9 -f parameter_bridge 2>/dev/null || true
-            pkill -9 -f robot_state_publisher 2>/dev/null || true
-            pkill -9 -f teleop_gui 2>/dev/null || true
-            pkill -9 -f control_station.py 2>/dev/null || true
-            pkill -9 -f teleop_guard.py 2>/dev/null || true
-            echo "✅ Cleanup complete."
-            read -p "Press [Enter] to return to menu..."
-            ;;
-        8)
-            echo "👋 Exiting."
-            exit 0
-            ;;
-        *)
-            echo "Invalid choice. Please select 1-8."
-            sleep 1
-            ;;
+        1) exec "$here/launch_sim.sh" ;;
+        2) exec "$here/launch_slam.sh" ;;
+        3) exec "$here/launch_perception.sh" ;;
+        4) exec "$here/launch_planning.sh" ;;
+        5) choice=full ;;
+        6) exec "$here/launch_new_gui.sh" --rover ;;
+        7) read -rp 'Profile (rover, slam, perception, planning, full): ' choice ;;
+        8) exit 0 ;;
+    esac
+    set -- "$choice"
+fi
+profile="$1"
+shift
+case "$profile" in
+    -h|--help) usage; exit 0 ;;
+    rover|slam|perception|planning|full) ;;
+    *) usage >&2; exit 2 ;;
+esac
+
+gui=true
+dry_run=false
+world=empty_with_sensors.sdf
+while (($#)); do
+    case "$1" in
+        --world)
+            if [[ "$profile" != rover && "$profile" != full ]] || [[ -z "$2" || "$2" == -* ]]; then
+                echo 'Expected --world FILE for rover or full.' >&2; exit 2
+            fi
+            world="$2"; shift 2 ;;
+        --headless) gui=false; shift ;;
+        --dry-run) dry_run=true; shift ;;
+        *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done
+cmd=(ros2 launch "$root/testing/validation_bringup/session.launch.py" "profile:=$profile" "gui:=$gui" "world:=$world")
+if $dry_run; then
+    printf '%q ' "${cmd[@]}"; printf '\n'; exit 0
+fi
+if [[ -z "$ROS_DISTRO" && -f /opt/ros/jazzy/setup.bash ]]; then
+    source /opt/ros/jazzy/setup.bash
+fi
+if [[ "$ROS_DISTRO" != jazzy ]]; then
+    echo 'Use ROS 2 Jazzy. From the workspace run bash scripts/run_docker.sh.' >&2; exit 1
+fi
+if [[ -n "$ROVER_INSTALL_DIR" ]]; then
+    source "$ROVER_INSTALL_DIR/setup.bash"
+elif [[ -f "$root/install/setup.bash" ]]; then
+    source "$root/install/setup.bash"
+fi
+if [[ "$gui" == true && -z "$DISPLAY$WAYLAND_DISPLAY" ]]; then
+    echo 'No graphical display. Add --headless or configure Docker display access.' >&2; exit 1
+fi
+echo "Profile=$profile  domain=${ROS_DOMAIN_ID:-0}  gui=$gui  Ctrl+C stops this session"
+exec "${cmd[@]}"

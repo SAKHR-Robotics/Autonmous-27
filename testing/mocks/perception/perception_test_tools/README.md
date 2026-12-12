@@ -7,7 +7,7 @@ real production Perception stack. Production packages do not depend on it.
 ```bash
 # Run real Perception + synthetic sensor suite
 ros2 launch perception_test_tools test_stack.launch.py pipeline:=all scenario:=clear_aruco_nav
-ros2 launch perception_test_tools test_stack.launch.py pipeline:=terrain scenario:=ground_only ground_z_offset:=-0.255
+ros2 launch perception_test_tools test_stack.launch.py pipeline:=terrain scenario:=ground_only ground_z_offset:=-0.4282915
 ros2 launch perception_test_tools test_stack.launch.py pipeline:=markers scenario:=clear_aruco_nav launch_landmark_adapter:=true
 ros2 launch perception_test_tools sensor_inputs.launch.py scenario:=missing_depth
 ```
@@ -15,7 +15,7 @@ ros2 launch perception_test_tools sensor_inputs.launch.py scenario:=missing_dept
 Supported launch arguments (`test_stack.launch.py`): `pipeline` (`all|terrain|markers`),
 `scenario` (`rocks_and_marker`, `clear_aruco_nav`, `ground_only`, `missing_depth`,
 `invalid_cloud`, `dropout`, `turn_occlusion`, `terrain_hazard`), `ground_z_offset` (`0.0`,
-use `-0.255` to match Rover URDF ground plane below `base_link`), `seed` (`0`),
+use `-0.4282915` to match Rover URDF ground plane below `base_link`), `seed` (`0`),
 `rate` (`10.0`), `launch_memory` (`false`), `launch_landmark_adapter` (`false`),
 `launch_marker_mapping` (`false`), `launch_rviz` (`true`).
 

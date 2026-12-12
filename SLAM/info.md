@@ -171,10 +171,10 @@ acceptance remains unvalidated; do not weaken its quality gates.
 map
  └─ odom                         RTAB-Map only
      └─ base_link                EKF only
-         ├─ base_footprint       Rover fixed joint, -0.255 m Z
+         ├─ base_footprint       Rover fixed joint, -0.4282915 m Z
          ├─ imu_link             Rover/calibrated sensor mount
          └─ camera_link         Rover/calibrated sensor mount
-             └─ optical frames including my_robot/camera_link/camera
+             └─ optical frames including MarsRover1/camera_link/camera
 ```
 
 Frames use body X forward/Y left/Z up; optical X right/Y down/Z forward. Position
@@ -190,7 +190,7 @@ not calibration. Planar `two_d_mode` does not establish measured roll/pitch.
 
 | Profile | Current important settings |
 | --- | --- |
-| `encoder.yaml` | Radius 0.06 m; track 0.49 m; 1024 ticks/revolution; timeout 0.5 s; max wheel speed 2 m/s; wheel disagreement threshold 0.15 m/s |
+| `encoder.yaml` | Radius 0.128 m; track 0.71044 m; 1024 ticks/revolution; timeout 0.5 s; max wheel speed 2 m/s; wheel disagreement threshold 0.15 m/s |
 | `slip.yaml` | IMU age/alignment 0.2 s; wheel age 0.5 s; slip hint age 0.5 s; inflation ×100; forward/yaw covariance floors 0.02/0.05; slip hold 0.4 s; angular threshold 0.35 rad/s; acceleration threshold 0.18 m/s²; gravity included |
 | `ekf.yaml` | 30 Hz; sensor timeout 0.2 s; transform timeout 0.05 s; reset-on-time-jump true; planar; wheel forward velocity/yaw rate; IMU yaw/yaw rate/acceleration X,Y; gravity removal enabled |
 | `rtabmap.yaml` | RGB-D approximate sync max interval 0.05 s; topic/sync queues 10/20; force 3DoF/2D graph; motion updates 0.1 m / 0.1 rad; depth occupancy/ray tracing; map frame `map` |
@@ -426,7 +426,7 @@ ros2 topic hz /odometry/filtered
 ros2 topic echo /slam/slip_diagnostics --once
 ros2 run tf2_ros tf2_echo odom base_link
 ros2 run tf2_ros tf2_echo map odom
-ros2 run tf2_ros tf2_echo base_link my_robot/camera_link/camera
+ros2 run tf2_ros tf2_echo base_link MarsRover1/camera_link/camera
 ros2 topic info /imu/data --verbose
 ros2 topic info /map --verbose
 ```
@@ -455,7 +455,7 @@ collision avoidance. Do not run the local mocked profile while this graph runs.
 
 Stop the Gazebo SLAM/rover launches first. Use the same built container and
 common environment. This profile uses **wall time**, no `/clock`, no camera
-and no RTAB-Map. Noise/slip are zero, radius 0.06 m and track 0.49 m.
+and no RTAB-Map. Noise/slip are zero, radius 0.128 m and track 0.71044 m.
 
 **Terminal A:** starts shared mock rover + SLAM sensor adapter + real converter,
 slip filter and EKF. No manual mock launch is needed.

@@ -21,10 +21,10 @@ def generate_launch_description():
         DeclareLaunchArgument('gravity_sign', default_value='1.0'),
         Node(package='pathplanner_mock_tools', executable='mock_rover_sim',
              name='slam_dependency_rover', output='screen', parameters=[{
-                 'use_sim_time': False, 'publish_tf': False, 'wheel_radius': .06,
+                 'use_sim_time': False, 'publish_tf': False, 'wheel_radius': .128,
                  'seed': ParameterValue(LaunchConfiguration('seed'), value_type=int),
                  'cmd_vel_topic': '/testing/slam/cmd_vel',
-                 'track_width': .49, 'noise_std_v': 0., 'noise_std_w': 0.,
+                 'track_width': .71044, 'noise_std_v': 0., 'noise_std_w': 0.,
                  'slip_ratio_linear': 0., 'slip_ratio_angular': 0.}],
              remappings=[('/odometry/filtered', '/testing/slam/truth'),
                          ('/rover/joint_states', '/testing/slam/side_joints'),

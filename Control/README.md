@@ -32,7 +32,7 @@ Control/
     └── control_guide.html       # Earlier skid-steer reference
 ```
 
-The GUI stays in the sibling `MESEKET/GUI/` directory. It is not copied into this workspace. These Control scripts run from source; no new ROS package has been introduced yet. The motor-controller package and embedded firmware will be added in Phase 3.
+The GUI stays in the sibling `SHAKHR/GUI/` directory. It is not copied into this workspace. These Control scripts run from source; no new ROS package has been introduced yet. The motor-controller package and embedded firmware will be added in Phase 3.
 
 ## Phase 1: launch the existing GUI with Gazebo
 
@@ -143,7 +143,7 @@ The current skid-steer conversion is `v_left = v_x - yaw_rate * track_width / 2`
 
 Before implementing the transport, identify every STM32 model, Classical CAN versus CAN FD, transceivers, bitrate, board/node mapping, encoder resolution, and firmware/Agent versions. Define fixed command/feedback layouts, units, timestamps, expiry, status, and reconnect behavior. CAN transport for micro-ROS must be selected and validated for those actual components; it is not automatically enabled by naming a ROS topic.
 
-Simulation currently uses wheel radius `0.06 m` and track width `0.49 m`. Earlier control documentation used `0.15 m` and `0.65 m`; those are unverified hardware values and must not silently replace the simulation dimensions.
+Simulation currently uses wheel radius `0.128 m` and track width `0.71044 m`. Earlier control documentation used `0.15 m` and `0.65 m`; those are unverified hardware values and must not silently replace the simulation dimensions.
 
 ## Validation status
 
