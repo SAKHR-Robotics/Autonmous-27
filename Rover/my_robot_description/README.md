@@ -78,6 +78,19 @@ The existing external GUI entry point is
 `bash Autonmous_Ws/Control/scripts/run_gui_docker.sh` from `Autonmous-27`;
 its container build now obtains the model from this single package.
 
+## MarsRover1 camera frames
+
+Both rover launches keep `/camera/depth/color/points` on the main bridge in
+`MarsRover1/camera_link/camera` (X forward, Y left, Z up). A second
+`parameter_bridge` named `mars_rover1_optical_bridge` sets the header of
+`/camera/image_raw`, `/camera/depth/image_raw` and `/camera/camera_info` to
+`camera_color_optical_frame` (X right, Y down, Z forward). These streams
+share one registered RGB-D projection. The override applies only to the
+three image-related streams. It requires [ros_gz_bridge 1.0.20 or later](https://github.com/gazebosim/ros_gz/blob/jazzy/ros_gz_bridge/CHANGELOG.rst).
+Robot state publisher supplies the existing fixed transforms. Leave extra
+camera TF publishers disabled. Check [the live sensor procedure](../../Perception/RUNBOOK.md#52-start-the-world-and-rover-validate-sensors-first)
+after rebuilding this package.
+
 ## Empty-world baseline — 10 December 2026
 
 Built `my_robot_description` and `worlds` successfully inside the running

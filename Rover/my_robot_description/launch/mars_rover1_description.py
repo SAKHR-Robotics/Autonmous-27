@@ -41,6 +41,28 @@ def gazebo_system_plugin_path():
     return os.pathsep.join(filter(None, paths))
 
 
+def optical_bridge_options(world_name):
+    """Only registered images and calibration use the optical header override."""
+    camera = f'/world/{world_name}/model/{MODEL_NAME}/link/camera_link/sensor/camera'
+    return {
+        'package': 'ros_gz_bridge',
+        'executable': 'parameter_bridge',
+        'name': 'mars_rover1_optical_bridge',
+        'arguments': [
+            f'{camera}/image@sensor_msgs/msg/Image[gz.msgs.Image',
+            f'{camera}/depth_image@sensor_msgs/msg/Image[gz.msgs.Image',
+            f'{camera}/camera_info@sensor_msgs/msg/CameraInfo[gz.msgs.CameraInfo',
+        ],
+        'remappings': [
+            (f'{camera}/image', '/camera/image_raw'),
+            (f'{camera}/depth_image', '/camera/depth/image_raw'),
+            (f'{camera}/camera_info', '/camera/camera_info'),
+        ],
+        'parameters': [{'override_frame_id': 'camera_color_optical_frame'}],
+        'output': 'screen',
+    }
+
+
 def build_description(
         urdf_path, package_share, model_name=MODEL_NAME, enable_sensors=True,
         steering_mode='locked'):

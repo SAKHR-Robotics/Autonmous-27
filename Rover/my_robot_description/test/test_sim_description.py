@@ -10,6 +10,28 @@ BUILDER = runpy.run_path(str(PACKAGE / 'launch/mars_rover1_description.py'))
 SOURCE = PACKAGE / 'urdf/MarsRover1.urdf'
 
 
+def test_optical_override_is_scoped_to_registered_pixels_and_calibration():
+    options = BUILDER['optical_bridge_options']('test_scene')
+    optical = options['parameters'][0]['override_frame_id']
+    assert optical == 'camera_color_optical_frame'
+    assert {target for _, target in options['remappings']} == {
+        '/camera/image_raw', '/camera/depth/image_raw', '/camera/camera_info'}
+    assert {arg.split('@')[0] for arg in options['arguments']} == {
+        source for source, _ in options['remappings']}
+    assert all('/world/test_scene/' in arg for arg in options['arguments'])
+    assert all('PointCloud' not in arg for arg in options['arguments'])
+
+    robot = ET.fromstring(BUILDER['build_description'](str(SOURCE), str(PACKAGE)))
+    sensor = robot.find("gazebo[@reference='camera_link']/sensor[@name='camera']")
+    native = sensor.findtext('gz_frame_id')
+    assert native == 'MarsRover1/camera_link/camera'
+    joint = robot.find(f"joint[@name='{optical}_joint']")
+    assert joint.find('parent').get('link') == native
+    assert joint.find('child').get('link') == optical
+    assert [float(v) for v in joint.find('origin').get('rpy').split()] == pytest.approx(
+        [-1.57079632679, 0., -1.57079632679])
+
+
 @pytest.mark.parametrize('mode', ['locked', 'independent'])
 def test_level_wheel_contacts_and_source_preserved(mode):
     before = SOURCE.read_bytes()

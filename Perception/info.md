@@ -140,7 +140,7 @@ node infrastructure, not additional module data contracts.
 | --- | --- |
 | `base_link` to camera / IMU mounts | Real robot_state_publisher or calibrated driver/description; not Perception |
 | Camera optical convention | +X right, +Y down, +Z forward. Terrain target/base convention is +X forward, +Y left, +Z up. Never merely relabel one as the other. |
-| Current Gazebo sensor child | `my_robot/camera_link/camera` already comes from robot_state_publisher. Leave extra Rover/SLAM camera TF fallbacks disabled. Verify actual message headers. |
+| Current Gazebo sensor child | robot_state_publisher owns the `MarsRover1/camera_link/camera` cloud frame and its `camera_color_optical_frame` child for RGB, depth and calibration. Leave extra Rover/SLAM camera TF fallbacks disabled. Verify actual message headers. |
 | `odom -> base_link` | Real localization/EKF for integration; existing mock feeder only in its explicit terrain-memory fixture profile |
 | `map -> odom` | Real SLAM/localization; no production identity map anchor |
 | Camera observation frame to `aruco_marker_<ID>` | Marker TF broadcaster; observation timestamp retained; confirmed-only default, predicted-lost publication disabled |
@@ -389,7 +389,7 @@ section 1 are expected to remain visible, not converted into passing claims.
 On the host, start the existing GUI-enabled project container if not running:
 
 ```bash
-cd /home/saif/Desktop/MESEKET/Autonmous-27/Autonmous_Ws
+cd /home/saif/Desktop/PROJECTS/SHAKHR/Autonmous-27/Autonmous_Ws
 bash docker/run_docker.sh
 ```
 
@@ -520,8 +520,8 @@ an older count as fresh evidence.
 
 ## 8. Existing Gazebo world, Rover and real Perception
 
-Stop all test launches. Use the same GUI container with a different domain,
-92, in every live-profile terminal. No mocks are needed for this profile.
+Stop all test launches. Use the same GUI container with ROS domain 0
+in every live-profile terminal. No mocks are needed for this profile.
 
 ### 8.1 Build and source the live overlay
 
@@ -541,7 +541,7 @@ In **every** live container terminal:
 ```bash
 source /opt/ros/jazzy/setup.bash
 source /tmp/perception-live/install/setup.bash
-export ROS_DOMAIN_ID=92
+export ROS_DOMAIN_ID=0
 cd /workspace
 ```
 
@@ -564,10 +564,21 @@ In a checks terminal, wait for the rover to settle, then run:
 ros2 topic echo /clock --once
 ros2 topic echo /camera/depth/color/points --field header --once --qos-reliability best_effort
 ros2 topic echo /camera/image_raw --field header --once --qos-reliability best_effort
+ros2 topic echo /camera/depth/image_raw --field header --once --qos-reliability best_effort
+ros2 topic echo /camera/camera_info --field header --once --qos-reliability best_effort
 ros2 topic echo /camera/depth/image_raw --field encoding --once --qos-reliability best_effort
 ros2 topic echo /camera/camera_info --field k --once --qos-reliability best_effort
-ros2 run tf2_ros tf2_echo base_link my_robot/camera_link/camera --ros-args -p use_sim_time:=true
+ros2 run tf2_ros tf2_echo base_link MarsRover1/camera_link/camera --ros-args -p use_sim_time:=true
+# Stop each tf2_echo with Ctrl+C before continuing.
+ros2 run tf2_ros tf2_echo base_link camera_color_optical_frame --ros-args -p use_sim_time:=true
 ```
+
+The XYZ cloud should say `MarsRover1/camera_link/camera` (X forward).
+RGB, registered depth and CameraInfo should all say `camera_color_optical_frame`
+(Z forward). Both frames come from robot_state_publisher. An object straight
+ahead should have positive optical Z and positive forward X in `base_link`.
+If the headers disagree with this contract, check the built rover launch
+and bridge before interpreting marker or obstacle positions.
 
 Use the actual camera header frame if different. Require advancing clock/source
 stamps, valid calibration and resolvable mounting TF before judging Perception.
@@ -580,7 +591,7 @@ Start one processing command at a time in B, with its RViz in C:
 
 ```bash
 # Terrain only, terminal B:
-ros2 launch terrain_geometry terrain.launch.py use_sim_time:=true \
+ros2 launch terrain_geometry terrain.launch.py use_sim_time:=true terrain_profile:=mars_rover1 \
   enable_costmap:=true publish_debug_topics:=true
 ```
 
@@ -619,16 +630,13 @@ ros2 launch marker_detection rviz.launch.py use_sim_time:=true
 Check a visible known marker's ID, scale, tracking, covariance, flags, base-frame
 pose/distances and usability. Hide/reveal it to check aging and recovery. A scene
 with no compatible visible marker cannot establish positive detection/pose
-acceptance. Optional teleoperation uses another sourced terminal:
-
-```bash
-ros2 run my_robot_description teleop_gui.py
-```
+acceptance. Start stationary and check the guarded manual command path to
+the Mars Rover GUI before driving.
 
 Stop B/C before the combined profile, which starts RViz itself:
 
 ```bash
-ros2 launch perception_bringup perception.launch.py use_sim_time:=true \
+ros2 launch perception_bringup perception.launch.py use_sim_time:=true terrain_profile:=mars_rover1 \
   launch_rviz:=true enable_costmap:=true publish_debug_topics:=true
 ```
 

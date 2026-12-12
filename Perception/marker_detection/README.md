@@ -54,6 +54,13 @@ ros2 launch marker_detection marker_detection.launch.py use_sim_time:=false \
   camera_info_topic:=/camera/camera/color/camera_info
 ```
 
+RGB, registered depth and CameraInfo must carry the same nonempty optical
+frame. The MarsRover1 bridge uses `camera_color_optical_frame` for these
+three streams. Its X-forward point cloud has a separate frame. A calibration
+mismatch disables fresh metric poses, a depth frame mismatch skips depth
+fusion, and changing the RGB frame clears tracks from the previous frame.
+The detector can still report 2D observations.
+
 RGB and depth subscriptions are independent, Best Effort. Missing depth does
 not stop 2D detection or calibrated monocular PnP. Depth fusion requires matching
 RGB/depth dimensions and timestamps within `sync_slop` (default 0.05 s).
