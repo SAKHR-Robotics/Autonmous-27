@@ -122,8 +122,8 @@ For world, rover, sensor, terrain, marker and combined checks in order, follow
 the [live Gazebo procedure](RUNBOOK.md#5-existing-world-validate-one-branch-at-a-time).
 
 ```bash
-# Inside the sourced Jazzy container, with sensors and calibrated TF available:
-ros2 launch perception_bringup perception.launch.py use_sim_time:=true launch_rviz:=true
+# Inside Jazzy, with MarsRover1 sensors and calibrated TF available:
+ros2 launch perception_bringup perception.launch.py terrain_profile:=mars_rover1 use_sim_time:=true launch_rviz:=true
 ```
 
 This starts terrain processing, marker detection/tracking, marker TF and action
@@ -151,13 +151,16 @@ simulation clock externally. Perception does not start those dependencies.
 Use the normal GUI-enabled container for RViz; the runbook's isolated headless
 container cannot see a Gazebo instance in another container.
 
-Choose one processing mode; these commands are alternatives:
+For MarsRover1, select `terrain_profile:=mars_rover1` in either launch or pass
+`--terrain-profile mars_rover1` to `scripts/launch_perception.sh` in production
+or terrain mode. The generic profile remains available for other sensor setups.
+Choose one processing mode for the running rover.
 
 ```bash
 # Both branches plus combined RViz, using an existing simulation:
-ros2 launch perception_bringup perception.launch.py use_sim_time:=true launch_rviz:=true
+ros2 launch perception_bringup perception.launch.py terrain_profile:=mars_rover1 use_sim_time:=true launch_rviz:=true
 # Terrain only, using an existing simulation:
-ros2 launch terrain_geometry terrain.launch.py use_sim_time:=true
+ros2 launch terrain_geometry terrain.launch.py terrain_profile:=mars_rover1 use_sim_time:=true
 # Marker branch only, without global marker mapping:
 ros2 launch marker_detection marker_branch.launch.py use_sim_time:=true launch_marker_mapping:=false
 ```
@@ -172,6 +175,9 @@ The following switches belong to `perception_bringup perception.launch.py`:
 
 | Argument | Default | Effect / prerequisite |
 | --- | --- | --- |
+| `terrain_profile` | `generic` | `mars_rover1` uses the current rover's `base_link` ground reference |
+| `ground_sensor_height`, `roi_min_z` | `auto` | Profile defaults or explicit metre values |
+| `ground_removal_backend` | `auto` | `patchwork` requires the native backend, `fallback` selects the ring filter |
 | `launch_terrain`, `launch_marker_branch` | `true`, `true` | Select either processing branch; disable the other for an isolated run |
 | `launch_marker_detection`, `launch_marker_tf`, `launch_marker_action` | All `true` | Select marker stages; consumers need tracked observations if the detector is disabled |
 | `launch_marker_mapping` | `false` | Start global marker mapping; requires genuine map-to-camera TF |

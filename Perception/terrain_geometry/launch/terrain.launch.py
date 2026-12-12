@@ -12,13 +12,45 @@ Example override:
 """
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
+# Height is measured from the processing origin after the cloud TF.
+# MarsRover1's level wheel contact is 0.3002915 + 0.128 m below base_link.
+# Keep approximately the generic profile's 30 cm of ROI below level ground.
+TERRAIN_PROFILES = {
+    "generic": {"ground_sensor_height": 0.2, "roi_min_z": -0.5},
+    "mars_rover1": {"ground_sensor_height": 0.4282915, "roi_min_z": -0.73},
+}
+
+
+def _terrain_node(context, param_names):
+    profile = LaunchConfiguration("terrain_profile").perform(context)
+    target = LaunchConfiguration("target_frame").perform(context)
+    if profile == "mars_rover1" and target != "base_link":
+        raise ValueError("mars_rover1 requires target_frame:=base_link for its ground reference")
+
+    params = {name: LaunchConfiguration(name) for name in param_names}
+    for name, default in TERRAIN_PROFILES[profile].items():
+        value = params[name].perform(context)
+        params[name] = default if value == "auto" else float(value)
+
+    return [Node(
+        package="terrain_geometry",
+        executable="terrain_node",
+        name="terrain_node",
+        output="screen",
+        emulate_tty=True,
+        parameters=[params],
+    )]
+
+
 def generate_launch_description() -> LaunchDescription:
     args = [
+        DeclareLaunchArgument("terrain_profile", default_value="generic",
+                              choices=list(TERRAIN_PROFILES)),
         DeclareLaunchArgument("publish_to_obstacles_only", default_value="true"),
         DeclareLaunchArgument("enable_terrain_risk", default_value="false"),
         DeclareLaunchArgument("gravity_frame", default_value="odom"),
@@ -39,11 +71,13 @@ def generate_launch_description() -> LaunchDescription:
         DeclareLaunchArgument("roi_max_x", default_value="8.0"),
         DeclareLaunchArgument("roi_min_y", default_value="-4.0"),
         DeclareLaunchArgument("roi_max_y", default_value="4.0"),
-        DeclareLaunchArgument("roi_min_z", default_value="-0.5"),
+        DeclareLaunchArgument("roi_min_z", default_value="auto",
+                              description="Metres or auto for the selected terrain profile"),
         DeclareLaunchArgument("roi_max_z", default_value="1.5"),
 
         # Step 2: ground removal
-        DeclareLaunchArgument("ground_sensor_height", default_value="0.2"),
+        DeclareLaunchArgument("ground_sensor_height", default_value="auto",
+                              description="Metres or auto for the selected terrain profile"),
         DeclareLaunchArgument("ground_num_zones", default_value="4"),
         DeclareLaunchArgument("ground_min_range", default_value="0.2"),
         DeclareLaunchArgument("ground_max_range", default_value="10.0"),
@@ -128,13 +162,4 @@ def generate_launch_description() -> LaunchDescription:
         "enable_performance_profiling", "profiling_interval",
     ]
 
-    terrain_node = Node(
-        package="terrain_geometry",
-        executable="terrain_node",
-        name="terrain_node",
-        output="screen",
-        emulate_tty=True,
-        parameters=[{name: LaunchConfiguration(name) for name in param_names}],
-    )
-
-    return LaunchDescription(args + [terrain_node])
+    return LaunchDescription(args + [OpaqueFunction(function=_terrain_node, args=[param_names])])

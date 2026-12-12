@@ -7,6 +7,7 @@
 #   ./scripts/launch_perception.sh --mode prod         # Production (costmap bypass ON, RViz OFF)
 #   ./scripts/launch_perception.sh --mode test         # Standalone (wall time, costmap ON, RViz ON)
 #   ./scripts/launch_perception.sh --node terrain      # Terrain geometry only
+#   ./scripts/launch_perception.sh --mode prod --terrain-profile mars_rover1
 #   ./scripts/launch_perception.sh --node marker       # ArUco marker detection only
 # ==============================================================================
 
@@ -30,12 +31,17 @@ if [ -f "$WORKSPACE_ROOT/install/setup.bash" ]; then
 fi
 
 CLOCK=true
+TERRAIN_PROFILE=generic
 MODE=""
 NODE="full"
 
 while [[ $# -gt 0 ]]; do
     [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; exit 2; }
     case "$1" in
+        --terrain-profile)
+            TERRAIN_PROFILE="$2"
+            shift 2
+            ;;
         --use-sim-time)
             CLOCK="$2"
             shift 2
@@ -79,7 +85,8 @@ fi
 case "$NODE" in
     terrain)
         echo "🪨 Starting Terrain Geometry Pipeline only..."
-        ros2 launch terrain_geometry terrain.launch.py "use_sim_time:=$CLOCK" enable_costmap:=false
+        ros2 launch terrain_geometry terrain.launch.py "use_sim_time:=$CLOCK" \
+            "terrain_profile:=$TERRAIN_PROFILE" enable_costmap:=false
         ;;
     marker)
         echo "🏷️ Starting ArUco Marker Branch only..."
@@ -97,6 +104,7 @@ case "$NODE" in
             echo "👁️ Launching Perception in PRODUCTION mode (Clean defaults for Nav2)..."
             ros2 launch perception_bringup perception.launch.py \
                 "use_sim_time:=$CLOCK" \
+                "terrain_profile:=$TERRAIN_PROFILE" \
                 enable_costmap:=false \
                 launch_rviz:=false
         fi

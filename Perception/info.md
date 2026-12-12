@@ -147,10 +147,10 @@ node infrastructure, not additional module data contracts.
 | `/tf`, `/tf_static` | TF2 transport; dynamic TF is volatile, static TF uses transient-local durability. There must be one authoritative publisher per TF edge. |
 | `/marker_map/reset` (`std_srvs/srv/Empty`) | Optional marker_map node clears its in-memory global map and RViz markers, not the detector/tracker. Map is not persisted to disk. |
 
-The current Rover description places `base_footprint` below `base_link` by the
-model's 0.255 m offset. This is a model definition, not a measured floor height
-on arbitrary terrain. RViz's Z=0 grid is only a drawing aid. A floor at a certain
-absolute Z is not automatically an obstacle or automatically safe.
+MarsRover1 places level wheel contact at `base_link` Z = −0.4282915 m.
+Use `terrain_profile:=mars_rover1` in standalone terrain and combined launch.
+The height is measured from the transformed cloud origin. Camera mounting
+height and RViz's Z=0 grid do not determine the local floor on slopes.
 
 ## 4. Complete explicit data-topic inventory
 
@@ -268,6 +268,9 @@ and combined launch have separate per-node parameter-file arguments.
 | Argument | Default / effect |
 | --- | --- |
 | `use_sim_time` | true; false for the existing wall-time test feeder / wall-time camera |
+| `terrain_profile` | `generic` by default, `mars_rover1` requires `base_link` and sets height 0.4282915 m and minimum Z −0.73 m |
+| `ground_sensor_height`, `roi_min_z` | `auto` follows the profile, explicit numeric overrides are in metres |
+| `ground_removal_backend` | `auto`, `patchwork` or `fallback` |
 | `launch_terrain`, `launch_marker_branch` | true, true |
 | `launch_marker_detection`, `launch_marker_tf`, `launch_marker_action` | true each; disabled detector requires another tracked-pose source for its consumers |
 | `launch_marker_mapping`, `launch_landmark_adapter`, `launch_memory` | false each; memory requires terrain in this combined launcher |
@@ -287,10 +290,10 @@ and combined launch have separate per-node parameter-file arguments.
 
 | Stage | Current defaults / limits |
 | --- | --- |
-| Terrain ROI | Enabled; X [0.2,8], Y [-4,4], Z [-0.5,1.5] m in target_frame |
+| Generic terrain ROI | Enabled; X [0.2,8], Y [-4,4], Z [-0.5,1.5] m in target_frame |
 | Terrain TF/input | timeout 0.2 s; input queue depth 1; static transform cache disabled by default |
 | Ground backend | `auto`: native Patchwork++ when importable, otherwise explicit logged fallback. `patchwork` requires native; `fallback` explicitly selects NumPy. Do not change backend silently to claim a geometry pass. |
-| Ground configuration | origin/sensor height 0.2 m; 4 zones; XY range 0.2–10 m. `ground_height_threshold=0.15` affects the fallback only, not native Patchwork++ tuning. |
+| Generic ground configuration | origin/sensor height 0.2 m; 4 zones; XY range 0.2–10 m. `ground_height_threshold=0.15` affects the fallback only, not native Patchwork++ tuning. |
 | Downsampling/outliers | 0.05 m leaf sizes; radius filter enabled, 0.2 m search radius, 5 neighbors |
 | Clustering | DBSCAN enabled, eps 0.3 m, min points 5, cluster size 10–50000; OBB disabled, obstacle visualization enabled |
 | Terrain tracking | Off; association distance 0.5 m, max missed frames 3, position smoothing 0.5 when enabled |

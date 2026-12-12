@@ -20,6 +20,7 @@ def setup(context):
     clock={'use_sim_time':value('use_sim_time')}
     if enabled('launch_terrain'):
         arguments={**clock,**{key:value(key) for key in ('input_pointcloud_topic','target_frame','enable_costmap',
+            'terrain_profile','ground_sensor_height','roi_min_z','ground_removal_backend',
             'enable_terrain_risk','gravity_frame','max_slope_deg','max_step_m','max_roughness_m')},
             'publish_to_obstacles_only':'false' if enabled('launch_memory') else 'true',
             'publish_debug_topics':value('publish_debug_topics')}
@@ -45,6 +46,7 @@ def generate_launch_description():
         'launch_marker_detection':'true','launch_marker_tf':'true','launch_marker_mapping':'false',
         'launch_marker_action':'true','launch_landmark_adapter':'false','launch_memory':'false',
         'launch_rviz':'false','enable_costmap':'false','enable_terrain_risk':'false','publish_debug_topics':'false',
+        'terrain_profile':'generic','ground_sensor_height':'auto','roi_min_z':'auto','ground_removal_backend':'auto',
         'target_frame':'base_link','rviz_fixed_frame':'base_link','gravity_frame':'odom',
         'max_slope_deg':'0.0','max_step_m':'0.0','max_roughness_m':'0.0',
         'input_pointcloud_topic':'/camera/depth/color/points','rgb_topic':'/camera/image_raw',
@@ -56,5 +58,7 @@ def generate_launch_description():
     actions=[]
     for key,default in defaults.items():
         choices=['true','false'] if key.startswith(('launch_','enable_','publish_')) or key=='use_sim_time' else None
+        if key == 'terrain_profile':
+            choices = ['generic', 'mars_rover1']
         actions.append(DeclareLaunchArgument(key,default_value=default,choices=choices))
     return LaunchDescription(actions+[OpaqueFunction(function=setup)])

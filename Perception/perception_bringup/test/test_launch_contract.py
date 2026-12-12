@@ -38,6 +38,29 @@ def test_default_master_contains_only_real_processing(expand):
     assert set(expand())=={'terrain_node','marker_detection_node','marker_tf_broadcaster','marker_action_interface_node'}
 
 
+@pytest.mark.parametrize("package,filename", [
+    ("terrain_geometry", "terrain.launch.py"),
+    ("perception_bringup", "perception.launch.py"),
+])
+def test_ground_reference_profile_and_overrides(expand, package, filename):
+    def settings(**options):
+        nodes = expand(options, package, filename)
+        return nodes["terrain_node"][1][0]
+
+    generic = settings()
+    assert generic["ground_sensor_height"] == 0.2
+    assert generic["roi_min_z"] == -0.5
+    rover = settings(terrain_profile="mars_rover1")
+    assert rover["target_frame"] == "base_link"
+    assert rover["ground_sensor_height"] == pytest.approx(0.3002915 + 0.128)
+    assert rover["roi_min_z"] == -0.73
+    custom = settings(terrain_profile="mars_rover1", ground_sensor_height="0.45",
+                      roi_min_z="-0.9", ground_removal_backend="patchwork")
+    assert custom["ground_sensor_height"] == 0.45
+    assert custom["roi_min_z"] == -0.9
+    assert custom["ground_removal_backend"] == "patchwork"
+
+
 def test_terrain_and_marker_pipelines_independent(expand):
     assert set(expand({'launch_marker_branch':'false'}))=={'terrain_node'}
     assert 'terrain_node' not in expand({'launch_terrain':'false'})
