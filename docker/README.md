@@ -49,6 +49,11 @@ operating together. `ROVER_INSTALL_DIR=/absolute/install/path` can select a
 separate build overlay for `launch_sim.sh`; otherwise it prefers
 `/root/ros_build/install`. Host Humble build outputs are not the container build.
 
+For independent steering checks, stop the baseline launch and run
+`bash scripts/launch_sim.sh --mode validate --steering independent`. This opens
+no Control Station and enables steering-angle topics without propulsion. See
+[the rover guide](../Rover/my_robot_description/README.md) for individual commands.
+
 Hall encoder feedback for steering will be exposed as measured joint angles;
 hardware conversion requires a known zero/reference and counts per revolution.
 The planned ZED2i work targets ROS topics, message types, calibration, timestamps,

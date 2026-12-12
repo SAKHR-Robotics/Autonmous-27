@@ -111,8 +111,10 @@ def launch_setup(context, *args, **kwargs):
     model_urdf = os.path.join(model_share, 'urdf', 'MarsRover1.urdf')
     model_builder = runpy.run_path(
         os.path.join(model_share, 'launch', 'mars_rover1_description.py'))
+    steering_mode = LaunchConfiguration('steering_mode', default='locked').perform(context)
     robot_description_xml = model_builder['build_description'](
-        model_urdf, model_share, model_name='MarsRover1', enable_sensors=True)
+        model_urdf, model_share, model_name='MarsRover1', enable_sensors=True,
+        steering_mode=steering_mode)
     gazebo_system_plugin_path = model_builder['gazebo_system_plugin_path']()
 
     robot_description = {'robot_description': robot_description_xml}
@@ -197,7 +199,14 @@ def launch_setup(context, *args, **kwargs):
         (f'/world/{world_name}/model/MarsRover1/link/camera_link/sensor/camera/points', '/camera/depth/color/points'),
     ]
 
-    if bridge_sim_tf:
+    if steering_mode == 'independent':
+        bridge_arguments = [arg for arg in bridge_arguments
+                            if not arg.startswith(('/cmd_vel@', '/odom@'))]
+        for joint_name in model_builder['STEERING_JOINTS'].values():
+            topic = f'/mars_rover1/{joint_name}/command'
+            bridge_arguments.append(f'{topic}@std_msgs/msg/Float64]gz.msgs.Double')
+
+    if bridge_sim_tf and steering_mode == 'locked':
         bridge_arguments.append(f'/model/MarsRover1/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V')
         bridge_remappings.append((f'/model/MarsRover1/tf', '/tf'))
 
@@ -286,6 +295,10 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
+        DeclareLaunchArgument(
+            'steering_mode', default_value='locked', choices=['locked', 'independent'],
+            description='locked: skid drive; independent: steering tests without propulsion/odometry'
+        ),
         DeclareLaunchArgument(
             'gui', default_value='true', choices=['true', 'false'],
             description='Open Gazebo GUI; false runs only the simulation server'
