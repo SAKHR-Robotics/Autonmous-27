@@ -2,7 +2,7 @@ import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, Shutdown
 from launch.substitutions import LaunchConfiguration
 from launch.conditions import IfCondition
 from launch_ros.actions import Node
@@ -30,7 +30,11 @@ def generate_launch_description():
              output='screen', parameters=[params], remappings=[('cmd_vel', 'cmd_vel_nav')]),
         Node(package='nav2_velocity_smoother', executable='velocity_smoother', name='velocity_smoother',
              output='screen', parameters=[params],
-             remappings=[('cmd_vel', 'cmd_vel_nav'), ('cmd_vel_smoothed', 'cmd_vel')]),
+             remappings=[('cmd_vel', 'cmd_vel_nav')]),
+        Node(package='erc_path_planner', executable='navigation_guard', name='navigation_guard',
+             output='screen', parameters=[params, {'use_sim_time': clock,
+                 'odom_topic': LaunchConfiguration('odom_topic')}],
+             on_exit=Shutdown(reason='Navigation command guard exited')),
         Node(package='nav2_bt_navigator', executable='bt_navigator', name='bt_navigator',
              output='screen', parameters=[params, {
                  'default_nav_to_pose_bt_xml': os.path.join(share, 'behavior_trees', 'navigate_to_pose_w_replanning_and_recovery.xml'),
