@@ -1,10 +1,12 @@
 #include <memory>
+#include <limits>
 #include <functional>
 #include <vector>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
+#include "rcl_interfaces/msg/parameter_descriptor.hpp"
 #include "rclcpp/rclcpp.hpp"
 
 #include "sensor_msgs/msg/point_cloud2.hpp"
@@ -18,36 +20,31 @@ public:
   CostmapBridgeNode()
   : Node("costmap_bridge_node")
   {
-    declare_parameter("input_topic", "/perception/obstacles_only");
-    declare_parameter("output_topic", "/bridge/pointcloud");
-    declare_parameter("sample_spacing", 0.05);
-    declare_parameter("max_points", 200000);
-    if (!std::isfinite(get_parameter("sample_spacing").as_double()) ||
-        get_parameter("sample_spacing").as_double() <= 0.0 || get_parameter("max_points").as_int() < 1) {
-      throw std::invalid_argument("Positive sampling limits required");
+    rcl_interfaces::msg::ParameterDescriptor fixed;
+    fixed.read_only = true;
+    const auto input = declare_parameter("input_topic", "/perception/obstacles_only", fixed);
+    const auto output = declare_parameter("output_topic", "/bridge/pointcloud", fixed);
+    spacing_ = declare_parameter("sample_spacing", 0.05, fixed);
+    const auto cap = declare_parameter<int64_t>("max_points", 200000, fixed);
+    // PointCloud2's uint32 row_step must hold all padded XYZ samples.
+    if (!std::isfinite(spacing_) || spacing_ <= 0.0 || cap < 1 ||
+      cap > std::numeric_limits<uint32_t>::max() / 16)
+    {
+      throw std::invalid_argument("Invalid sample_spacing or max_points");
     }
-    // Subscriber: Subscribes to 3D obstacle bounding boxes from Perception (/perception/obstacles_only)
-    obstacle_subscriber_ =
-      this->create_subscription<vision_msgs::msg::Detection3DArray>(
-        get_parameter("input_topic").as_string(),
-        10,
-        std::bind(
-          &CostmapBridgeNode::obstacle_callback,
-          this,
-          std::placeholders::_1));
-
-    // Publisher: Publishes point cloud for Nav2 native ObstacleLayer
-    pointcloud_publisher_ =
-      this->create_publisher<sensor_msgs::msg::PointCloud2>(
-        get_parameter("output_topic").as_string(),
-        10);
-
+    max_points_ = static_cast<std::size_t>(cap);
+    obstacle_subscriber_ = create_subscription<vision_msgs::msg::Detection3DArray>(
+      input, 10, std::bind(&CostmapBridgeNode::obstacle_callback, this, std::placeholders::_1));
+    pointcloud_publisher_ = create_publisher<sensor_msgs::msg::PointCloud2>(output, 10);
     RCLCPP_INFO(
-      this->get_logger(),
-      "Costmap Bridge Node started. Subscribing to /perception/obstacles_only (Detection3DArray) and sampling 3D footprints at 5cm into /bridge/pointcloud.");
+      get_logger(), "Sampling %s at %.4g m into %s (cap %zu)",
+      input.c_str(), spacing_, output.c_str(), max_points_);
   }
 
 private:
+  double spacing_;
+  std::size_t max_points_;
+
   struct Point3D
   {
     float x;
@@ -59,22 +56,30 @@ private:
     const vision_msgs::msg::Detection3DArray::SharedPtr msg)
   {
     std::vector<Point3D> sampled_points;
-    const float step = static_cast<float>(get_parameter("sample_spacing").as_double());      // 5cm grid resolution matching costmap resolution
-    const float epsilon = 1e-4f;
-
-    const auto max_points = static_cast<std::size_t>(get_parameter("max_points").as_int());
+    // Use an integer grid so sub-cell boxes and non-integral spans include
+    // both edges. Bound the conversion even for extremely small spacing.
+    const auto intervals = [this](double half) {
+        return static_cast<std::size_t>(std::clamp(
+          std::ceil(2.0 * half / spacing_), 1.0, static_cast<double>(max_points_)));
+      };
+    constexpr double float_limit = std::numeric_limits<float>::max();
     for (const auto & detection : msg->detections)
     {
       const auto & center = detection.bbox.center.position;
       const auto & size = detection.bbox.size;
       const auto & orient = detection.bbox.center.orientation;
 
-      // Ignore detections with invalid / non-positive footprint dimensions
+      if (sampled_points.size() >= max_points_) {
+        break;
+      }
+      // The cloud has one frame and FLOAT32 xyz fields.
       if (!std::isfinite(center.x) || !std::isfinite(center.y) || !std::isfinite(center.z) ||
           !std::isfinite(size.x) || !std::isfinite(size.y) || !std::isfinite(size.z) ||
           !std::isfinite(orient.x) || !std::isfinite(orient.y) || !std::isfinite(orient.z) || !std::isfinite(orient.w) ||
           size.x <= 0.0 || size.y <= 0.0 || size.z <= 0.0 || size.x > 100.0 || size.y > 100.0 ||
-          sampled_points.size() >= max_points)
+          size.z > 100.0 || std::abs(center.x) > float_limit ||
+          std::abs(center.y) > float_limit || std::abs(center.z) > float_limit ||
+          (!detection.header.frame_id.empty() && detection.header.frame_id != msg->header.frame_id))
       {
         continue;
       }
@@ -86,54 +91,43 @@ private:
       double cosy_cosp = 1.0 - 2.0 * (orient.y * orient.y + orient.z * orient.z) / norm2;
       double yaw = std::atan2(siny_cosp, cosy_cosp);
 
-      bool has_rotation = (std::abs(yaw) > 1e-3);
-      float cos_yaw = static_cast<float>(std::cos(yaw));
-      float sin_yaw = static_cast<float>(std::sin(yaw));
-
-      float half_x = static_cast<float>(size.x / 2.0);
-      float half_y = static_cast<float>(size.y / 2.0);
+      double half_x = size.x / 2.0;
+      double half_y = size.y / 2.0;
       if ((std::abs(orient.x) + std::abs(orient.y)) / std::sqrt(norm2) > 1e-3) {
         // Memory may express a tilted box in odom. Include vertical extent
         // in its conservative XY projection instead of silently dropping tilt.
         const double hx = size.x / 2.0, hy = size.y / 2.0, hz = size.z / 2.0;
-        half_x = static_cast<float>(
+        half_x = (
           std::abs(1 - 2*(orient.y*orient.y + orient.z*orient.z)/norm2)*hx +
           std::abs(2*(orient.x*orient.y - orient.z*orient.w)/norm2)*hy +
           std::abs(2*(orient.x*orient.z + orient.y*orient.w)/norm2)*hz);
-        half_y = static_cast<float>(
+        half_y = (
           std::abs(2*(orient.x*orient.y + orient.z*orient.w)/norm2)*hx +
           std::abs(1 - 2*(orient.x*orient.x + orient.z*orient.z)/norm2)*hy +
           std::abs(2*(orient.y*orient.z - orient.x*orient.w)/norm2)*hz);
-        has_rotation = false;
+        yaw = 0.0;
       }
 
-      // Sample 3D bounding box footprint at 5cm grid resolution
-      for (float dx = -half_x; dx <= half_x + epsilon && sampled_points.size() < max_points; dx += step)
-      {
-        for (float dy = -half_y; dy <= half_y + epsilon && sampled_points.size() < max_points; dy += step)
-        {
-          float x, y;
-          if (has_rotation)
-          {
-            x = static_cast<float>(center.x) + dx * cos_yaw - dy * sin_yaw;
-            y = static_cast<float>(center.y) + dx * sin_yaw + dy * cos_yaw;
-          }
-          else
-          {
-            x = static_cast<float>(center.x) + dx;
-            y = static_cast<float>(center.y) + dy;
-          }
-
+      const auto nx = intervals(half_x);
+      const auto ny = intervals(half_y);
+      const double c = std::cos(yaw);
+      const double s = std::sin(yaw);
+      for (std::size_t i = 0; i <= nx && sampled_points.size() < max_points_; ++i) {
+        const double dx = half_x * (2.0 * i / nx - 1.0);
+        for (std::size_t j = 0; j <= ny && sampled_points.size() < max_points_; ++j) {
+          const double dy = half_y * (2.0 * j / ny - 1.0);
           sampled_points.push_back({
-            x,
-            y,
-            static_cast<float>(center.z)
-          });
+              static_cast<float>(center.x + dx * c - dy * s),
+              static_cast<float>(center.y + dx * s + dy * c),
+              static_cast<float>(center.z)});
         }
       }
     }
 
-    // Empty is a valid observation update; do not retain a stale cloud.
+    if (sampled_points.size() == max_points_) {
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 5000, "Point cap reached. Obstacle coverage may be partial.");
+    }
 
     // Prepare PointCloud2 message
     sensor_msgs::msg::PointCloud2 pointcloud;
@@ -146,6 +140,11 @@ private:
     sensor_msgs::PointCloud2Modifier modifier(pointcloud);
     modifier.setPointCloud2FieldsByString(1, "xyz");
     modifier.resize(sampled_points.size());
+
+    if (sampled_points.empty()) {
+      pointcloud_publisher_->publish(pointcloud);
+      return;
+    }
 
     // Fill point cloud data
     sensor_msgs::PointCloud2Iterator<float> iter_x(pointcloud, "x");
@@ -162,7 +161,6 @@ private:
       ++iter_z;
     }
 
-    // Publish to /bridge/pointcloud for Nav2 ObstacleLayer
     pointcloud_publisher_->publish(pointcloud);
 
     RCLCPP_INFO_THROTTLE(

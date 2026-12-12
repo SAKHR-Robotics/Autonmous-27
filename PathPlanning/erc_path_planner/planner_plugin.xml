@@ -1,0 +1,5 @@
+<library path="bounded_smac_planner">
+  <class type="erc_path_planner::BoundedSmacPlanner" base_class_type="nav2_core::GlobalPlanner">
+    <description>Smac Hybrid A* with a final swept footprint check against the map boundary.</description>
+  </class>
+</library>
