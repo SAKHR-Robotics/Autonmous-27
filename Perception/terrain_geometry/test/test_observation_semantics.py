@@ -4,6 +4,7 @@ import rclpy
 from std_msgs.msg import Header
 from sensor_msgs.msg import PointCloud2, PointField
 from rclpy.parameter import Parameter
+from terrain_geometry.costmap_inflation import CostmapInflator
 from terrain_geometry.occupancy_grid import OccupancyGridGenerator
 from terrain_geometry.terrain_node import TerrainGeometryNode
 from terrain_geometry.tf_transform import CloudFrameTransformer
@@ -23,6 +24,21 @@ def test_only_finite_observed_ground_cells_are_free():
     msg, _ = grid().generate([], Header(), np.array([[0.25, 0.35, 0.], [np.nan, 0., 0.], [2., 2., 0.]]))
     assert list(msg.data).count(0) == 1
     assert msg.data[3 * 10 + 2] == 0
+
+
+@pytest.mark.parametrize('inflate_unknown', [True, False])
+def test_inflation_never_creates_free_observations(inflate_unknown):
+    msg, _ = grid().generate([], Header())
+    msg.data[0] = 100
+    msg.data[99] = 0
+    inflator = CostmapInflator(0.12, 0.35, 100.0, inflate_unknown_cells=inflate_unknown)
+    result, _ = inflator.inflate(msg)
+    assert result.data[0] == 100
+    assert result.data[1] == (100 if inflate_unknown else -1)
+    assert result.data[3] == (1 if inflate_unknown else -1)  # sub-unit decay
+    assert result.data[4] == -1  # beyond the inflation radius
+    assert result.data[99] == 0
+    assert list(result.data).count(0) == 1
 
 
 def test_legacy_free_space_requires_explicit_choice():

@@ -164,7 +164,7 @@ class CostmapInflator:
         distance_m = distance_cells * resolution
 
         # --- Vectorized threshold + exponential decay (no loops) ---
-        cost = data.astype(np.float64).copy()
+        cost = data.copy()
 
         eligible = (
             np.ones_like(obstacle_mask)
@@ -183,16 +183,10 @@ class CostmapInflator:
         decay_values = (self.LETHAL - 1) * np.exp(
             -self.cost_scaling_factor * (distance_m - self.robot_radius)
         )
-        cost[decay_zone] = decay_values[decay_zone]
+        # Only overwrite cells reached by inflation. An unknown cell must
+        # never become FREE through clipping or truncation of a small cost.
+        cost[decay_zone] = np.maximum(decay_values[decay_zone], 1)
         cost[lethal_zone] = self.LETHAL
-        cost = np.clip(cost, 0, self.LETHAL)
-
-        if not self.inflate_unknown_cells:
-            # Cells that started UNKNOWN and were never pulled into the
-            # lethal/decay zones stay UNKNOWN rather than becoming FREE
-            # via the float->int8 round-trip.
-            untouched_unknown = (data == self.UNKNOWN) & ~lethal_zone & ~decay_zone
-            cost[untouched_unknown] = self.UNKNOWN
 
         stats.lethal_cells = int(np.count_nonzero(cost == self.LETHAL))
         stats.decayed_cells = int(np.count_nonzero(decay_zone))
