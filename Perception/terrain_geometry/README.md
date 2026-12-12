@@ -1,9 +1,8 @@
 # terrain_geometry
 
-Validation status: the native Patchwork++ backend currently fails the existing
-synthetic ground/obstacle geometry checks, even with a matching height reference.
-The investigation and measured results are in
-[the integration review](../INTEGRATION_REVIEW.md).
+**Validation pending.** The [earlier native split](../INTEGRATION_REVIEW.md)
+rejected floor points and merged some into rock boxes. The changes below
+still need the [Docker and Gazebo checks](../TESTING_GUIDE.md).
 
 ROS 2 terrain/obstacle processing package. One `terrain_node` processes each
 PointCloud2 frame in memory: timestamped TF, ROI crop, ground removal, voxel
@@ -79,6 +78,30 @@ dimension for thin surfaces. The grid uses its enclosing XY rectangle, so a
 rotated box may occupy extra cells near the corners. Raw feature dimensions
 and centroid retain the original statistics. Changing `target_frame` also changes coordinate-dependent
 ROI and ground assumptions; configure those deliberately.
+
+## Patchwork++ ground correction
+
+After the native split, the processor fits a height plane to up to 4,096
+native ground returns, trimming outliers. It requires at least 64 native
+samples, 80% agreement, at least 0.20 m RMS spread on the narrower horizontal
+axis, a rise/run of at most 0.35 and a plane at or below the origin within
+tolerance. If this evidence is missing, native labels stand.
+
+Only observed returns in range and within `ground_plane_tolerance_m`
+(default 0.015 m vertically) can rejoin the ground. In each connected
+region of 15 cm cells, native ground must support at least six cells and
+at least half the region. Points more than twice the tolerance above the
+plane return to the obstacle set if three or more floor samples occupy the
+same cell. Unseen cells remain unobserved. Ground-only frames publish empty
+cluster and voxel clouds when debug output is on and advance the tracker.
+
+These thresholds are provisional segmentation settings. Small surface
+changes within the tolerance may be lost. Rough scenes may keep the native
+errors. Slope, step and roughness hazards require separate terrain-risk
+checks and approved physical limits. For a baseline, restart the same launch
+with `ground_removal_backend:=patchwork ground_plane_tolerance_m:=0.0`.
+Replay identical data and compare both missed rocks and false ground boxes.
+The NumPy fallback uses its own `ground_height_threshold` and skips this pass.
 
 ## Valid observations versus unavailable processing
 

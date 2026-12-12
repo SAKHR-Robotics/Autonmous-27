@@ -302,9 +302,13 @@ cloud. Correct raw geometry with incorrect classification isolates segmentation;
 incorrect raw geometry requires checking frames/calibration first. A misleading
 box with correct classified points instead implicates clustering/box geometry.
 
-The controlled native ground checks currently fail. Healthy diagnostics and a
-rendered costmap are not an accuracy pass. Stop B and C before the marker stage;
-leave A running.
+Verify `ground_backend` in `/terrain/diagnostics`. To compare the correction
+against the original native split, stop B and replay the same sensor recording
+once per setting. Use `ground_removal_backend:=patchwork` on both runs, with
+`ground_plane_tolerance_m:=0.0` for the baseline and `0.015` for the correction.
+Inspect rock bounds as well as floor clutter. The previous geometry failure
+remains open until these checks pass. Stop B and C before the marker stage.
+Leave A running when continuing with live Gazebo inputs.
 
 ### 5.4 Marker detection, tracking, TF and targets
 

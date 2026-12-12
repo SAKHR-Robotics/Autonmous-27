@@ -26,7 +26,8 @@ to the marker package. `memory_params_file` configures optional memory. Camera
 input topics, target frame and risk parameters are declared launch arguments.
 For MarsRover1, add `terrain_profile:=mars_rover1` with `target_frame:=base_link`.
 Both launches accept `ground_sensor_height` and `roi_min_z` (default `auto`
-uses the profile) and `ground_removal_backend`. The default profile is `generic`.
+uses the profile), `ground_removal_backend` and `ground_plane_tolerance_m`
+(default 0.015 m, use 0.0 for native labels without correction). The default profile is `generic`.
 See the [terrain settings](../terrain_geometry/README.md) for geometry and overrides.
 
 Memory in the combined launch requires the terrain branch. When selected,
