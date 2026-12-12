@@ -2,7 +2,7 @@
 """Build the MarsRover1 Gazebo description from its CAD export.
 
 The source URDF is not altered. Simulation levels the wheel mounts, simplifies
-collisions, and selects locked skid steering or independent steering validation.
+collisions, and selects skid drive, independent steering or coordinated drive.
 """
 
 import os
@@ -43,8 +43,8 @@ def gazebo_system_plugin_path():
 def build_description(
         urdf_path, package_share, model_name=MODEL_NAME, enable_sensors=True,
         steering_mode='locked'):
-    if steering_mode not in ('locked', 'independent'):
-        raise ValueError('steering_mode must be locked or independent')
+    if steering_mode not in ('locked', 'independent', 'coordinated'):
+        raise ValueError('steering_mode must be locked, independent or coordinated')
     tree = ET.parse(urdf_path)
     robot = tree.getroot()
     robot.set('name', model_name)
@@ -206,10 +206,9 @@ def build_description(
     _child(plugin, 'frame_id').text = 'odom'
     _child(plugin, 'child_frame_id').text = 'base_link'
 
-    if steering_mode == 'independent':
+    if steering_mode != 'locked':
         # Differential-drive odometry/control is invalid with freely steering
-        # wheels. This stage validates steering at rest; there is no propulsion
-        # command or fabricated /odom in this mode.
+        # wheels. Only coordinated mode adds propulsion and pose feedback.
         gazebo.remove(plugin)
         for joint_name in STEERING_JOINTS.values():
             steering = ET.SubElement(gazebo, 'plugin', {
@@ -224,6 +223,22 @@ def build_description(
                 'cmd_max': '30', 'cmd_min': '-30', 'initial_position': '0',
             }.items():
                 _child(steering, key).text = value
+
+    if steering_mode == 'coordinated':
+        for name in STEERING_JOINTS.values():
+            drive_name = name.replace('_steering_', '_wheel_')
+            motor = _child(gazebo, 'plugin', filename='gz-sim-joint-controller-system',
+                           name='gz::sim::systems::JointController')
+            _child(motor, 'joint_name').text = drive_name
+            _child(motor, 'topic').text = f'/mars_rover1/{drive_name}/command'
+        # Simulation pose feedback only. Differential wheel odometry cannot
+        # represent four independently oriented wheels.
+        odom = _child(gazebo, 'plugin', filename='gz-sim-odometry-publisher-system',
+                      name='gz::sim::systems::OdometryPublisher')
+        for key, value in {'odom_topic': '/odom', 'tf_topic': f'/model/{model_name}/tf',
+                           'odom_frame': 'odom', 'robot_base_frame': 'base_link',
+                           'odom_publish_frequency': '50'}.items():
+            _child(odom, key).text = value
 
     ET.SubElement(gazebo, 'plugin', {
         'filename': 'gz-sim-joint-state-publisher-system',
@@ -297,3 +312,14 @@ def build_description(
         _child(tire_gazebo, 'mu2').text = '1.0'
 
     return ET.tostring(robot, encoding='unicode')
+
+
+def drive_parameters(description):
+    # CAD -Y maps to ROS +X and CAD +X to ROS +Y.
+    robot = ET.fromstring(description)
+    params = {'radius': WHEEL_RADIUS}
+    for name in STEERING_JOINTS.values():
+        origin = robot.find(f"joint[@name='{name}']/origin")
+        x, y, _ = map(float, origin.get('xyz').split())
+        params[name.removesuffix('_steering_joint')] = [-y, x]
+    return params

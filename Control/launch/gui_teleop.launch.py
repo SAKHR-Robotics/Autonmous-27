@@ -51,6 +51,7 @@ def setup(context):
     return [
         IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'gazebo.launch.py')),
             launch_arguments={
+                'steering_mode': 'locked' if is_full_sim else 'coordinated',
                 'world': LaunchConfiguration('world'),
                 'publish_map_tf': 'false' if is_full_sim else 'true',
                 'bridge_sim_tf': 'false' if is_full_sim else 'true',

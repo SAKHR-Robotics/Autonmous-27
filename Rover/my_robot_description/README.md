@@ -15,7 +15,7 @@ systems are added by `launch/mars_rover1_description.py`.
 | Front camera | One fixed `Camera` link | One generic RGB-D sensor: 640 × 480, configured 30 Hz, 1.5008 rad horizontal field of view, 0.1–10 m clipping range; RGB, depth, camera info, point cloud |
 | IMU | One fixed `IMU` link | One IMU sensor configured at 100 Hz; `/imu/data` |
 | Drive | Four continuous tire joints | Four wheels driven together through Gazebo DiffDrive using `/cmd_vel`; radius 0.128 m, track 0.71044 m |
-| Steering | Four revolute joints, limits ±1.57 rad | Default locked skid steering; `steering_mode:=independent` enables four position controllers for stationary checks |
+| Steering | Four revolute joints, limits ±1.57 rad | Standalone teleop uses coordinated steering. Direct simulation defaults to locked. Independent mode checks steering at rest. |
 | Wheel feedback | Four tire joints | Joint-state feedback on `/joint_states_gz`; no raw encoder tick publisher |
 | Odometry | No CAD sensor | DiffDrive `/odom`, configured at 50 Hz; model-derived feedback |
 
@@ -195,3 +195,25 @@ readings were within 0.03 rad; the largest observed error was 0.018824 rad
 (about 1.08 degrees). These checks cover small stationary movements, not full
 travel, loaded driving, or hardware motor qualification. Source CAD bytes were
 compared with Git and were identical. No Control Station was started.
+
+
+## Coordinated driving in Docker
+
+From /workspace inside the development container, build and start standalone teleop.
+
+```bash
+bldpkg my_robot_description worlds
+sros
+bash scripts/launch_sim.sh --mode test --world empty_with_sensors.sdf
+```
+
+Connect ROS 2, select ROS 2 Teleop and arm. Hold W/S with A/D to steer,
+or Q/E for a pivot. Release to stop and recenter. The drive view shows
+measured joint angles in degrees, positive left. Motor Test remains a preview.
+
+The guard forwards /cmd_vel_manual to /cmd_vel. The coordinated controller
+uses the CAD steering pivot locations and wheel radius. It waits for all
+four pivots within 0.075 rad before driving and zeros drive targets after
+0.3 seconds without a body command or 0.25 seconds without steering feedback.
+Gazebo provides pose-based /odom in this mode. Independent steering stays
+available for stationary checks. Navigation still uses locked steering.

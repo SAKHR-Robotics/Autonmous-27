@@ -116,6 +116,7 @@ def _launch_setup(context):
             os.path.join(pkg_share, 'launch', 'gazebo.launch.py')
         ]),
         launch_arguments={
+            'steering_mode': 'locked' if gui_profile == 'full-sim' else 'coordinated',
             'world': LaunchConfiguration('world'),
             'publish_map_tf': LaunchConfiguration('publish_map_tf'),
             'publish_camera_tf': LaunchConfiguration('publish_camera_tf'),

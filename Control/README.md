@@ -2,7 +2,7 @@
 
 Start with the existing Mars Rover GUI driving Gazebo and displaying measured feedback. Add real Jetson → CAN → STM32 control only after that simulation loop works.
 
-The detailed architecture, interfaces, and implementation checklist are in [CONTROL_PLAN.md](CONTROL_PLAN.md). Four-wheel steering remains a later upgrade described in [steering addition.md](../../steering%20addition.md).
+The detailed architecture, interfaces, and implementation checklist are in [CONTROL_PLAN.md](CONTROL_PLAN.md). Four-wheel steering for navigation remains a later upgrade described in [steering addition.md](../../steering%20addition.md).
 
 ## Phases and current status
 
@@ -83,7 +83,7 @@ The GUI Python must import `rclpy`, `PySide6`, and `numpy`, plus the application
 4. Under **Camera**, select **ROS 2 · RGB Camera** and Connect. Switch to **Depth Heatmap** to inspect depth. Camera streams remain opt-in.
 5. Release controls and check stopping; press `Space`/`Esc` for the latched stop. Reset the latch and arm again before continuing.
 
-The simulated wheels have fixed steering. This profile keeps their displayed steering angles at zero, disables steering-mode selection, and uses differential-drive body commands. Individual motor-test controls remain preview-only and do not independently actuate Gazebo joints.
+Standalone Gazebo teleop uses coordinated four-wheel steering. The dashboard shows measured angles from /joint_states_gz. The full navigation profile keeps skid steering. Individual motor-test controls remain preview-only and do not independently actuate Gazebo joints.
 
 ### What is available now
 
@@ -95,7 +95,7 @@ The simulated wheels have fixed steering. This profile keeps their displayed ste
 | IMU | `/imu/data` | Simulated sensor output |
 | RGB and depth | `/camera/image_raw`, `/camera/depth/image_raw` | Gazebo images bridged into ROS |
 
-SLAM maps, Nav2 paths/goals, perception overlays, slip diagnostics, steering feedback, drill/load cells, and arm feedback are not started by Phase 1. Their GUI inputs are disabled/blank in this session rather than displaying fabricated values. Saved Simulation/Hardware topic profiles are not overwritten by the special session profile.
+SLAM maps, Nav2 paths/goals, perception overlays, slip diagnostics, drill/load cells, and arm feedback are not started by Phase 1. Their GUI inputs are disabled/blank in this session rather than displaying fabricated values. Saved Simulation/Hardware topic profiles are not overwritten by the special session profile.
 
 ### Split operation: simulator environment and laptop GUI
 

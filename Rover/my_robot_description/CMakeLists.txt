@@ -37,6 +37,7 @@ install(DIRECTORY
 # Install teleop GUI script
 install(PROGRAMS
   scripts/teleop_gui.py
+  scripts/coordinated_drive.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
