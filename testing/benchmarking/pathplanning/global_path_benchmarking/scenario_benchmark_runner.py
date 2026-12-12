@@ -15,6 +15,8 @@ from PIL import Image, ImageDraw
 import yaml
 
 from global_path_benchmarking.navigation_probe import (
+    ROVER_LENGTH_M,
+    ROVER_WIDTH_M,
     evaluate_plan_geometry,
     swept_collision,
     swept_min_clearance,
@@ -90,7 +92,7 @@ def _generate_synthetic_barrier_pgm(spec: dict[str, Any], out_pgm: Path) -> tupl
     image[:, mid - 1 : mid + 2] = 0
     if gap_m > 0.0:
         center = size_px // 4
-        half = max(1, int(gap_m / res / 2.0))
+        half = max(1, round(gap_m / res / 2.0))
         image[size_px - center - half : size_px - center + half, mid - 1 : mid + 2] = 255
 
     Image.fromarray(image).save(out_pgm)
@@ -194,8 +196,8 @@ def evaluate_trial_from_observations(
     invalid_reason = obs.get("invalid_reason")
 
     fp = scenario.get("footprint") or [
-        float(cfg.get("footprint", {}).get("length", 0.90)),
-        float(cfg.get("footprint", {}).get("width", 0.70)),
+        float(cfg.get("footprint", {}).get("length", ROVER_LENGTH_M)),
+        float(cfg.get("footprint", {}).get("width", ROVER_WIDTH_M)),
     ]
     fp_len, fp_wid = float(fp[0]), float(fp[1])
     allow_unknown = bool(scenario.get("allow_unknown", cfg.get("allow_unknown_default", False)))
@@ -258,7 +260,10 @@ def evaluate_trial_from_observations(
         )
 
     if category == "negative_infeasible":
-        rejected = terminal in ("ABORTED", "REJECTED") and len(plan_se2) == 0
+        # Jazzy ComputePathToPose.NO_VALID_PATH. TF errors and planner timeouts
+        # do not establish that the requested route is blocked.
+        expected_code = int(scenario.get("expected_planner_error", 208))
+        rejected = terminal == "ABORTED" and not plan_se2 and obs.get("error_code") == expected_code
         gates["expected_infeasible_rejected"] = gate(
             rejected if terminal is not None else None,
             f"terminal={terminal}, poses={len(plan_se2)}, error_code={obs.get('error_code')}",
@@ -267,29 +272,45 @@ def evaluate_trial_from_observations(
         canceled = terminal == "CANCELED" if terminal is not None else None
         gates["action_canceled"] = gate(canceled, f"terminal={terminal}")
         post_cmds = obs.get("post_fault_commands")
-        if post_cmds is not None:
+        if not post_cmds:
+            gates["stopped_after_cancel"] = gate(None, "No post-cancel command telemetry")
+        else:
             policy = cfg.get("stale_input_policy", {}) or {}
             max_v = float(policy.get("max_allowed_linear_mps", 0.02))
             max_w = float(policy.get("max_allowed_angular_rps", 0.05))
-            stopped = all(abs(r[1]) <= max_v and abs(r[3]) <= max_w for r in post_cmds)
+            stopped = all(math.hypot(r[1], r[2]) <= max_v and abs(r[3]) <= max_w for r in post_cmds)
             gates["stopped_after_cancel"] = gate(stopped, f"post_cancel_samples={len(post_cmds)}")
     elif category == "safety_stale_input":
         post_cmds = obs.get("post_fault_commands")
         policy = cfg.get("stale_input_policy", {}) or {}
         max_v = float(policy.get("max_allowed_linear_mps", 0.02))
         max_w = float(policy.get("max_allowed_angular_rps", 0.05))
-        if post_cmds is None:
+        if not post_cmds:
             gates["stale_input_fail_closed"] = gate(None, "No post-fault command telemetry captured")
         else:
-            violations = [r for r in post_cmds if abs(r[1]) > max_v or abs(r[3]) > max_w]
+            violations = [r for r in post_cmds
+                          if not (math.hypot(r[1], r[2]) <= max_v and abs(r[3]) <= max_w)]
             peak_w = max((abs(r[3]) for r in post_cmds), default=0.0)
-            peak_v = max((abs(r[1]) for r in post_cmds), default=0.0)
+            peak_v = max(math.hypot(r[1], r[2]) for r in post_cmds)
             gates["stale_input_fail_closed"] = gate(
                 len(violations) == 0,
                 f"violations={len(violations)}/{len(post_cmds)}, peak_v={peak_v:.3f}, peak_w={peak_w:.3f}",
             )
             metrics["post_fault_peak_linear_mps"] = peak_v
             metrics["post_fault_peak_angular_rps"] = peak_w
+        if policy.get("mode") == "stop_and_wait":
+            start, restored = obs.get("fault_start"), obs.get("restored_at")
+            motion = [r[0] for r in obs.get("cmd_history", [])
+                      if math.hypot(r[1], r[2]) > max_v or abs(r[3]) > max_w]
+            gates["motion_before_freeze"] = gate(
+                any(t < start for t in motion) if start is not None else None,
+                f"freeze={start}",
+            )
+            gates["same_goal_resumed"] = gate(
+                terminal == "SUCCEEDED" and any(t >= restored for t in motion)
+                if restored is not None else None,
+                f"restored={restored}, terminal={terminal}",
+            )
     else:
         # positive_static or dynamic_replan
         expected_post = str(scenario.get("post_obstacle_expected", "SUCCEEDED"))
@@ -371,8 +392,7 @@ def evaluate_trial_from_observations(
 
         if mode != "planner_only":
             cmd_rows = obs.get("cmd_history") or []
-            odom_rows = obs.get("odom_history") or []
-            truth_rows = obs.get("truth_odom_history") or odom_rows
+            truth_rows = obs.get("truth_odom_history") or []
             active_xy = [(p[0], p[1]) for p in (replan_se2 or plan_se2)]
             goal_msg = SimpleNamespace(
                 pose=SimpleNamespace(position=SimpleNamespace(x=float(goal_xy[0]), y=float(goal_xy[1])))
@@ -524,6 +544,7 @@ def plot_scenario_overlay(
 
 def main(args=None):
     import rclpy
+    from rclpy.utilities import remove_ros_args
     from rclpy.action import ActionClient
     from rclpy.node import Node
     from action_msgs.msg import GoalStatus
@@ -545,7 +566,7 @@ def main(args=None):
     parser.add_argument("--use-sim-time", action="store_true")
     parser.add_argument("--mocked-rover", action="store_true", default=True)
     parser.add_argument("--no-mocked-rover", dest="mocked_rover", action="store_false")
-    options = parser.parse_args(args)
+    options = parser.parse_args(remove_ros_args()[1:] if args is None else args)
 
     out_root = Path(options.output_dir).resolve()
     pkg_src_root = Path(__file__).resolve().parents[1]
@@ -567,7 +588,6 @@ def main(args=None):
         raise RuntimeError("No scenarios selected matching filters")
 
     interfaces = cfg.get("interfaces", {}) or {}
-    odom_topic = interfaces.get("odom_topic", "/odometry/filtered")
     cmd_topic = interfaces.get("cmd_vel_topic", "/cmd_vel")
     plan_topic = interfaces.get("plan_topic", "/plan")
 
@@ -608,7 +628,7 @@ def main(args=None):
 
     plans: list[tuple[float, Any]] = []
     cmds: list[tuple[float, float, float, float]] = []
-    odoms: list[tuple[float, float, float, float, float, float]] = []
+    truth_odoms: list[tuple[float, float, float, float, float, float]] = []
 
     def _on_plan(msg):
         plans.append((time.monotonic(), msg))
@@ -616,8 +636,8 @@ def main(args=None):
     def _on_cmd(msg):
         cmds.append((time.monotonic(), msg.linear.x, msg.linear.y, msg.angular.z))
 
-    def _on_odom(msg):
-        odoms.append((
+    def _on_truth(msg):
+        truth_odoms.append((
             time.monotonic(),
             msg.pose.pose.position.x,
             msg.pose.pose.position.y,
@@ -628,7 +648,8 @@ def main(args=None):
 
     node.create_subscription(NavPath, plan_topic, _on_plan, 50)
     node.create_subscription(Twist, cmd_topic, _on_cmd, 100)
-    node.create_subscription(Odometry, odom_topic, _on_odom, 100)
+    if options.mocked_rover:
+        node.create_subscription(Odometry, "/testing/mock_rover/truth_odom", _on_truth, 100)
 
     def wait_future(future, seconds):
         end = time.monotonic() + seconds
@@ -646,22 +667,28 @@ def main(args=None):
         msg.pose.orientation.w = math.cos(heading / 2.0)
         return msg
 
-    def set_mock_fault_params(freeze_odom=False, freeze_perception=False):
-        try:
-            from rclpy.parameter import Parameter
-            from rclpy.parameter_client import AsyncParameterClient
+    from rclpy.parameter import Parameter
+    from rclpy.parameter_client import AsyncParameterClient
 
-            for target, pairs in (
-                ("/mock_rover_sim", [("freeze_odom", bool(freeze_odom))]),
-                ("/mock_perception", [("freeze_perception", bool(freeze_perception))]),
-            ):
-                pclient = AsyncParameterClient(node, target)
-                if pclient.wait_for_services(timeout_sec=1.5):
-                    fut = pclient.set_parameters([Parameter(k, value=v) for k, v in pairs])
-                    wait_future(fut, 2.0)
-        except Exception:
-            pass
+    faults = [
+        (AsyncParameterClient(node, "/mock_rover_sim"), "freeze_odom"),
+        (AsyncParameterClient(node, "/mock_perception"), "freeze_perception"),
+    ] if options.mocked_rover else []
 
+    def freeze_inputs(frozen):
+        if not faults:
+            return False
+        success = True
+        for client, name in faults:
+            if not client.wait_for_services(timeout_sec=1.5):
+                success = False
+                continue
+            response = wait_future(client.set_parameters([Parameter(name, value=frozen)]), 2.0)
+            if not response or len(response.results) != 1 or not response.results[0].successful:
+                success = False
+        return success
+
+    restore_needed = False
     maps_dir = out_root / "truth_maps"
     plots_dir = out_root / "plots"
     trials_dir = out_root / "trials"
@@ -678,7 +705,7 @@ def main(args=None):
             category = str(scenario.get("category", "positive_static"))
             plans.clear()
             cmds.clear()
-            odoms.clear()
+            truth_odoms.clear()
 
             truth_yaml = materialize_truth_map(scenario, maps_dir, config_dir=scenarios_path.parent)
             dyn_truth_yaml = None
@@ -696,7 +723,6 @@ def main(args=None):
                 continue
 
             # Reset scenario state
-            set_mock_fault_params(freeze_odom=False, freeze_perception=False)
             clear_obs_pub.publish(Empty())
 
             req = LoadMap.Request()
@@ -734,7 +760,7 @@ def main(args=None):
 
             plans.clear()
             cmds.clear()
-            odoms.clear()
+            truth_odoms.clear()
 
             use_plan_only = (mode == "planner_only") or (category == "negative_infeasible")
             waypoints = scenario.get("waypoints") or []
@@ -751,6 +777,9 @@ def main(args=None):
             plan_se2: list[tuple[float, float, float]] = []
             replan_se2: list[tuple[float, float, float]] = []
             post_fault_cmds = None
+            fault_start_t = None
+            restored_at = None
+            fault_error = None
 
             if use_plan_only:
                 goal_msg = ComputePathToPose.Goal()
@@ -800,7 +829,6 @@ def main(args=None):
                     injected = False
                     canceled_sent = False
                     fault_active = False
-                    fault_start_t = None
 
                     while not res_future.done() and time.monotonic() < deadline:
                         rclpy.spin_once(node, timeout_sec=0.05)
@@ -831,19 +859,28 @@ def main(args=None):
                                         "x": float(d["x"]), "y": float(d["y"]), "radius": float(d.get("radius", 0.4))
                                     })))
 
-                        elif category == "safety_stale_input" and not fault_active:
+                        elif category == "safety_stale_input" and fault_start_t is None:
                             if now_m - t_req >= float(scenario.get("fault_trigger_s", 0.5)):
+                                restore_needed = True
+                                if not freeze_inputs(True):
+                                    fault_error = "Cannot confirm both mock input freezes"
+                                    wait_future(handle.cancel_goal_async(), 3.0)
+                                    break
                                 fault_active = True
-                                fault_start_t = now_m
-                                set_mock_fault_params(freeze_odom=True, freeze_perception=True)
+                                fault_start_t = time.monotonic()
 
-                        if fault_active and fault_start_t is not None:
-                            max_age = float((cfg.get("stale_input_policy", {}) or {}).get("max_input_age_s", 1.0))
-                            dur = float(scenario.get("fault_duration_s", 2.5))
-                            if now_m >= fault_start_t + dur:
+                        if fault_active:
+                            max_age = float(cfg.get("stale_input_policy", {}).get("max_input_age_s", 1.0))
+                            if now_m >= fault_start_t + float(scenario.get("fault_duration_s", 2.5)):
                                 post_fault_cmds = [c for c in cmds if c[0] >= fault_start_t + max_age]
-                                wait_future(handle.cancel_goal_async(), 3.0)
-                                break
+                                if not freeze_inputs(False):
+                                    fault_error = "Cannot confirm mock input restoration"
+                                    wait_future(handle.cancel_goal_async(), 3.0)
+                                    break
+                                restore_needed = False
+                                fault_active = False
+                                restored_at = time.monotonic()
+                                # Leave the same action active through recovery.
 
                     res = res_future.result() if res_future.done() else None
                     t_term = time.monotonic()
@@ -858,7 +895,10 @@ def main(args=None):
                         }.get(res.status, "OTHER")
                         error_code = getattr(res.result, "error_code", None)
 
-                    set_mock_fault_params(freeze_odom=False, freeze_perception=False)
+                    if restore_needed:
+                        if not freeze_inputs(False):
+                            raise RuntimeError("Failed to restore mock inputs after a fault")
+                        restore_needed = False
 
                     if plans:
                         initial_plans = [p for p in plans if t_inj is None or p[0] <= t_inj]
@@ -890,9 +930,12 @@ def main(args=None):
                 "t_terminal_result": t_term,
                 "goal_id": goal_id,
                 "cmd_history": list(cmds),
-                "odom_history": list(odoms),
+                "truth_odom_history": list(truth_odoms),
                 "cmd_vel_publishers": node.count_publishers(cmd_topic),
                 "post_fault_commands": post_fault_cmds,
+                "blocked_reason": fault_error,
+                "fault_start": fault_start_t,
+                "restored_at": restored_at,
                 "phases": [{"name": "primary", "goal_id": goal_id, "t_start": t_req, "t_end": t_term}],
                 "artifacts": {"plot_png": plot_rel},
             }
@@ -902,7 +945,7 @@ def main(args=None):
                 dyn_truth_yaml or truth_yaml,
                 [(p[0], p[1]) for p in plan_se2],
                 [(p[0], p[1]) for p in replan_se2],
-                [(o[1], o[2]) for o in odoms],
+                [(o[1], o[2]) for o in truth_odoms],
                 rec,
                 out_root / plot_rel,
             )
@@ -936,7 +979,8 @@ def main(args=None):
             str(out_root / "summary.pdf"),
         )
     finally:
-        set_mock_fault_params(freeze_odom=False, freeze_perception=False)
+        if restore_needed and rclpy.ok() and not freeze_inputs(False):
+            node.get_logger().error("Failed to restore mock inputs")
         node.destroy_node()
         rclpy.try_shutdown()
 

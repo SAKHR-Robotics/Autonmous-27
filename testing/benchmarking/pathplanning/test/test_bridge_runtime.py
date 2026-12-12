@@ -102,3 +102,25 @@ def test_sampling_is_bounded(bridge):
     d.bbox.size.x = d.bbox.size.y = 100.0
     cloud, _ = bridge(d)
     assert cloud.width == 1000
+
+
+def test_small_nonintegral_spans_include_both_edges(bridge):
+    d = box()
+    d.bbox.size.x, d.bbox.size.y = 0.031, 0.123
+    _, points = bridge(d)
+    for axis, half in enumerate((0.0155, 0.0615)):
+        samples = sorted({float(p[axis]) for p in points})
+        assert samples[0] == pytest.approx(-half)
+        assert samples[-1] == pytest.approx(half)
+        assert max(b - a for a, b in zip(samples, samples[1:])) <= 0.050001
+
+
+@pytest.mark.parametrize('invalid', ['frame', 'overflow'])
+def test_unrepresentable_boxes_are_not_marked(bridge, invalid):
+    d = box()
+    if invalid == 'frame':
+        d.header.frame_id = 'other_frame'
+    else:
+        d.bbox.center.position.x = 1e100
+    cloud, points = bridge(d)
+    assert cloud.width == 0 and not points

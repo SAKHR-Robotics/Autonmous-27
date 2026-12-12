@@ -37,9 +37,9 @@ Key launch arguments: `use_rviz`, `map`, `geometry_profile` (`nav2_nominal`), `s
 `use_external_module`.
 
 Note: `mock_perception` is marking-only (`observation_sources: obstacles`); there is no simulated
-camera clearing source in this fixture. `mock_rover_sim` with `nav2_nominal` uses `0.90 × 0.70 m`
-footprint and zero noise/slip by default; select `geometry_profile:=production_rover` for `0.06 m`
-wheel radius / `0.49 m` track width.
+camera clearing source in this fixture. Both rover presets use the locked
+MarsRover1 envelope (1.12 × 0.84 m), wheel radius 0.128 m and track 0.71044 m.
+`nav2_nominal` forces zero noise and slip. Shared `custom` node defaults are unchanged.
 
 ## Fault injection & automated checks
 
@@ -48,6 +48,9 @@ While `mocked_planner.launch.py` is running, trigger stale localization or perce
 ```bash
 ros2 param set /mock_rover_sim freeze_odom true
 ros2 param set /mock_perception freeze_perception true
+# After observing the guard hold /cmd_vel at zero, restore both streams.
+ros2 param set /mock_rover_sim freeze_odom false
+ros2 param set /mock_perception freeze_perception false
 ```
 
 Run the mock unit tests (inside sourced Jazzy container):

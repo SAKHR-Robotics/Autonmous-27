@@ -53,8 +53,8 @@ def euler_to_quaternion(roll: float, pitch: float, yaw: float):
 
 
 class MockRoverSim(Node):
-    def __init__(self):
-        super().__init__('mock_rover_sim')
+    def __init__(self, *, parameter_overrides=None):
+        super().__init__('mock_rover_sim', parameter_overrides=parameter_overrides)
 
         # Spatial & Frame Parameters
         self.declare_parameter('initial_x', 0.0)
@@ -128,20 +128,19 @@ class MockRoverSim(Node):
         self.noise_std_v = float(self.get_parameter('noise_std_v').value)
         self.noise_std_w = float(self.get_parameter('noise_std_w').value)
 
-        if self.geometry_profile == 'production_rover':
-            self.rover_length = 0.90
-            self.rover_width = 0.70
-            self.wheel_radius = 0.06
-            self.track_width = 0.49
-        elif self.geometry_profile == 'nav2_nominal':
-            self.rover_length = 0.90
-            self.rover_width = 0.70
+        if self.geometry_profile in ('production_rover', 'nav2_nominal'):
+            self.rover_length = 1.12
+            self.rover_width = 0.84
+            self.wheel_radius = 0.128
+            self.track_width = 0.71044
+        elif self.geometry_profile != 'custom':
+            raise ValueError(f"Unsupported geometry_profile: {self.geometry_profile!r}")
+
+        if self.geometry_profile == 'nav2_nominal':
             self.slip_ratio_linear = 0.0
             self.slip_ratio_angular = 0.0
             self.noise_std_v = 0.0
             self.noise_std_w = 0.0
-        elif self.geometry_profile != 'custom':
-            raise ValueError(f"Unsupported geometry_profile: {self.geometry_profile!r}")
 
         self.cmd_vel_topic = self.get_parameter('cmd_vel_topic').value
         self.use_stamped_cmd_vel = self.get_parameter('use_stamped_cmd_vel').value

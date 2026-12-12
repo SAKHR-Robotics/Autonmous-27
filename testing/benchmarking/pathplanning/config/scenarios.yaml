@@ -3,7 +3,7 @@ scenarios:
     category: "positive_static"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/empty_world.png"
     resolution: 0.05
     origin: [-5.0, -5.0]
@@ -26,7 +26,7 @@ scenarios:
     category: "dynamic_replan"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/scattered_rocks.png"
     resolution: 0.05
     origin: [-5.0, -5.0]
@@ -54,7 +54,7 @@ scenarios:
     category: "positive_static"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/canyon_gate.png"
     resolution: 0.05
     origin: [-5.0, -5.0]
@@ -77,7 +77,7 @@ scenarios:
     category: "positive_static"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/marsyard_slopes.png"
     resolution: 0.05
     origin: [-5.0, -5.0]
@@ -100,7 +100,7 @@ scenarios:
     category: "positive_static"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/marsyard_labyrinth.png"
     resolution: 0.05
     origin: [-5.0, -5.0]
@@ -127,7 +127,7 @@ scenarios:
     expected_outcome: "PASS"
     post_obstacle_expected: "ABORTED"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/canyon_gate.png"
     resolution: 0.05
     origin: [-5.0, -5.0]
@@ -152,7 +152,7 @@ scenarios:
     category: "positive_static"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/snake_passage.png"
     resolution: 0.05
     origin: [-5.0, -5.0]
@@ -176,7 +176,7 @@ scenarios:
     category: "positive_static"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/dead_end_trap.png"
     resolution: 0.05
     origin: [-5.0, -5.0]
@@ -199,7 +199,7 @@ scenarios:
     category: "positive_static"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/crater_field.png"
     resolution: 0.05
     origin: [-5.0, -5.0]
@@ -223,7 +223,7 @@ scenarios:
     category: "positive_static"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     synthetic_barrier:
       size_px: 240
       resolution: 0.05
@@ -241,7 +241,7 @@ scenarios:
     category: "negative_infeasible"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     synthetic_barrier:
       size_px: 240
       resolution: 0.05
@@ -256,7 +256,7 @@ scenarios:
     category: "negative_infeasible"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     synthetic_barrier:
       size_px: 240
       resolution: 0.05
@@ -268,10 +268,11 @@ scenarios:
     goal: [3.0, -3.0]
 
   - id: "out_of_map_goal"
+    expected_planner_error: 204  # GOAL_OUTSIDE_MAP
     category: "negative_infeasible"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/empty_world.png"
     resolution: 0.05
     origin: [-5.0, -5.0]
@@ -282,7 +283,7 @@ scenarios:
     category: "safety_cancel"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/empty_world.png"
     resolution: 0.05
     origin: [-5.0, -5.0]
@@ -294,7 +295,7 @@ scenarios:
     category: "safety_stale_input"
     expected_outcome: "PASS"
     allow_unknown: false
-    footprint: [0.90, 0.70]
+    footprint: [1.12, 0.84]
     map_image: "maps/empty_world.png"
     resolution: 0.05
     origin: [-5.0, -5.0]

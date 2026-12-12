@@ -2,8 +2,7 @@
 
 **Read this file first.** It is the module's consolidated handoff: specification,
 interfaces, publishers/subscribers, package ownership, launch arguments, required
-mocks, testing commands and outstanding work. Last reconciled with implementation
-and validation commit **`5cde253`**, 20 November 2026, on `TestingValidation`.
+mocks, testing commands and outstanding work. Updated 12 December 2026 on `RoverNewModel`.
 
 Use this file for orientation and routine operation without rediscovering the
 codebase. Before changing behavior, inspect the affected implementation and update
@@ -15,20 +14,15 @@ experiment details; older `docs/` and `Prop&Solu.md` are historical references.
 | State | What is established |
 | --- | --- |
 | Implemented | One production package; real-only master/component launches; test-owned maps, mocks and synthetic TF; corrected bridge input and velocity routing; production and mock RViz views |
-| Passed | Production-only build; real Nav2 activation; isolated bridge geometry; mocked closed-loop goal completion, cancellation and reverse motion; map/bridge/velocity publisher ownership |
-| Last test checkpoint | **47 passed, 2 skipped** in `autonomous27:jazzy`; skipped positive PDF-export tests require ReportLab |
-| Failed: PathPlanner boundary gate | Real Smac returns paths for blocked-wall/too-narrow scenarios whose rectangular footprints leave map bounds. Independent geometry rejects them. Changing unknown traversal alone did not fix it. |
-| Failed: stale-input stopping | Paused localization/obstacle publishers still allowed recovery rotation up to 1 rad/s. A timed-out probe canceled the request; the stack did not independently enforce the required stopping policy. |
-| Blocked: full Gazebo navigation | In a fresh-database stationary diagnostic, native rover XY stayed near the origin while EKF drifted about 87 m. Real-module interfaces worked; integrated motion accuracy did not pass. |
-| Missing implementation/decision | Explicit freshness enforcement covering every motion-command source; choose stop-and-cancel versus stop-and-wait, maximum input ages and recovery conditions |
-| Pending investigation | Map-boundary collision failure; existing SLAM fusion/localization problem; select a justified fix and reproduce the failing scenarios before claiming success |
-| Pending validation | Real clearing/removal of obstacles, clock-reset/missing-TF recovery, full dynamic avoidance, navigation through poses, hardware stopping and agreed mission criteria |
-| External limits | Perception ground classification and positive marker/landmark validation remain open. Existing SLAM reset/accuracy limits still apply. |
+| Built on 12 December | The four production and isolated validation packages build in `autonomous27:jazzy`. The new plugin manifest and guard executable are installed. Runtime checks below still need to run. |
+| PP10 boundary | `BoundedSmacPlanner` rejects Smac results whose swept footprint cannot stay inside the map. Verify blocked, narrow and wide cases in section 8F. |
+| PP11 stale inputs | Hold zero velocity while inputs are stale. Allow the same goal to continue when data returns if Nav2 still has it active. The 1.0 s age is provisional. Verify a freeze and restoration in section 8F. |
+| Historical results | November had 47 passes and two optional PDF skips. Blocked and narrow routes left the map and stale inputs allowed a recovery spin. That run used the previous rover, footprint and command pipeline. |
+| PP12 Gazebo motion | Recheck stationary localization on locked MarsRover1 before motion. The November run had about 87 m of EKF drift while simulator truth barely changed. Its cause remains unresolved here. |
+| Pending | Real camera clearing, dynamic avoidance, clock resets, individual TF faults, through-poses completion, hardware stopping and mission criteria. SLAM accuracy and Perception ground/landmark checks are external dependencies. |
 
-A successful ROS action is **not** proof of collision-free geometry, localization
-accuracy or safe stopping. The numerical test suite passes while the two scenario
-safety gates above fail. Do not relax thresholds or substitute fake SLAM to hide
-those failures. Legacy report scores are not accepted mission requirements.
+A successful ROS action alone does not establish collision-free motion or accurate
+localization. Keep the independent geometry checks and observe actual commands.
 
 ## 2. Scope, packages and files
 
@@ -39,7 +33,7 @@ is currently launched.
 
 | Package/location | Responsibility |
 | --- | --- |
-| `PathPlanning/erc_path_planner` / ROS package `erc_path_planner` | Production `ament_cmake` package: own C++ obstacle bridge; Nav2 launch/configuration, behavior trees and production RViz |
+| `PathPlanning/erc_path_planner` / ROS package `erc_path_planner` | Production `ament_cmake` package with C++ obstacle bridge, Smac boundary plugin, navigation guard, Nav2 launch/configuration, behavior trees and RViz |
 | `testing/mocks/pathplanning/pathplanner_mock_tools` / `pathplanner_mock_tools` | Python dependency mocks, synthetic maps, artificial TF, standalone test launches and mock RViz |
 | `testing/benchmarking/pathplanning` / `global_path_benchmarking` | Action probes, independent geometry checks, observer/export tests and legacy diagnostic reports |
 | `Rover/my_robot_description` | Real Gazebo rover description, sensor/command bridges and simulation launches |
@@ -58,6 +52,8 @@ PathPlanning/
 └── erc_path_planner/
     ├── package.xml, CMakeLists.txt
     ├── src/costmap_bridge_node.cpp
+    ├── src/bounded_smac_planner.cpp, planner_plugin.xml
+    ├── src/navigation_guard.cpp
     ├── config/nav2_params.yaml
     ├── launch/                     # Real components only
     ├── behavior_trees/              # Real Nav2 action orchestration
@@ -66,7 +62,8 @@ PathPlanning/
 
 Runtime: existing **`autonomous27:jazzy` Docker image**, ROS 2 Jazzy and its installed
 Nav2/ROS/Python dependencies. Do not source host Humble for this module. C++ builds
-use `rclcpp`, `sensor_msgs`, `vision_msgs`; runtime launch dependencies include
+use `rclcpp`, `sensor_msgs`, `vision_msgs`, `nav_msgs`, `geometry_msgs`, `tf2_ros`,
+`nav2_core`, `nav2_costmap_2d` and `pluginlib`. Runtime launch dependencies include
 `launch`, `launch_ros`, `ament_index_python`, `nav2_common`, Nav2 servers/plugins,
 lifecycle manager and `rviz2`. Tests/mocks additionally use their declared Python,
 message and ROS dependencies; the build commands below include generated messages.
@@ -78,30 +75,51 @@ External Perception boxes → REAL bridge → Nav2 global/local obstacle marking
 External camera cloud ─────────────────→ Nav2 sensor-origin clearing
 External /map + localization TF → REAL Smac path → REAL MPPI control
 Mission goal → REAL BT navigation/recovery ─────→ /cmd_vel_nav
-                                      REAL velocity smoother → /cmd_vel → rover
+/cmd_vel_nav → velocity smoother → /cmd_vel_smoothed → navigation_guard → /cmd_vel
+                                          odometry + cloud + TF ↑
 ```
 
 | Component | Current configuration/behavior |
 | --- | --- |
 | Obstacle bridge | `Detection3DArray` → filled XY box-footprint `PointCloud2`, retaining input frame/stamp; yaw rotation and conservative tilted-box projection |
-| Bridge limits | `sample_spacing=0.05` m, `max_points=200000`; requires positive finite spacing and positive cap; rejects nonfinite/invalid geometry, zero quaternion and nonpositive dimensions; X/Y box sizes above 100 m are skipped |
+| Bridge limits | `sample_spacing=0.05` m, `max_points=200000`; requires positive finite spacing and positive cap; rejects nonfinite/invalid geometry, zero quaternion and nonpositive dimensions; boxes with any dimension above 100 m, conflicting frames or centers outside float32 range are skipped. The integer grid includes both edges unless capped |
 | Bridge freshness/clearing | Does not transform frames or impose an input-age deadline. Empty input produces empty output, which does **not** erase previously marked Nav2 cells. Reaching the sample cap can omit remaining samples/boxes. |
-| Global planner | `GridBased`: `nav2_smac_planner::SmacPlannerHybrid`, Reeds–Shepp, minimum turning radius 0.8 m, 72 angular bins, tolerance 0.5 m, max planning time 5 s; unknown traversal enabled |
+| Global planner | `GridBased` uses `erc_path_planner::BoundedSmacPlanner` around `nav2_smac_planner::SmacPlannerHybrid`, Reeds–Shepp, minimum turning radius 0.8 m, 72 angular bins, tolerance 0.5 m, max planning time 5 s; unknown traversal enabled |
 | Global costmap | `map` frame, 0.05 m cells, static + obstacle + inflation layers; update/publish 1 Hz; tracks unknown space |
 | Local costmap | `odom` frame, rolling 10 × 10 m, 0.05 m cells; obstacle + inflation layers; update 5 Hz, publish 2 Hz |
-| Footprint/inflation | Rectangle `[[0.45,0.35],[0.45,-0.35],[-0.45,-0.35],[-0.45,0.35]]` m; inflation radius 0.85 m, cost scaling 3.0 |
-| Obstacle observations | Box cloud marking-only; actual depth cloud clearing-only. Production layers accept configured obstacle heights -0.5 to 2.5 m. Correct acquisition stamps and sensor TF are required. |
+| Footprint/inflation | Rectangle `[[0.56,0.42],[0.56,-0.42],[-0.56,-0.42],[-0.56,0.42]]` m; inflation radius 0.85 m, cost scaling 3.0 |
+| Obstacle observations | Mark box points using range from `base_link` even for map/odom boxes. Clear only from the depth cloud’s sensor frame. Production layers accept configured obstacle heights -0.5 to 2.5 m. Correct acquisition stamps and sensor TF are required. |
 | Controller | `FollowPath`: `nav2_mppi_controller::MPPIController`, DiffDrive, 20 Hz, 2000 rollouts × 56 steps at 0.05 s (2.8 s horizon); footprint-aware CostCritic enabled |
 | Speed envelope | Linear -0.5 to 1.0 m/s, angular ±1.0 rad/s; configured limits are not measured hardware limits |
 | Goal/progress | Goal tolerance 0.35 m and 0.4 rad; progress requires 0.15 m movement within 15 s |
 | Smoother | 20 Hz, `OPEN_LOOP`, acceleration limits `[2.5,0,3.2]`, deceleration `[-2.5,0,-3.2]`, command timeout 1 s; odometry topic configured but odometry feedback is used only when closed-loop feedback is selected |
-| Behavior tree | Replan at 1 Hz; planner/controller contextual clear-costmap recovery; outer recovery allows 6 retries and cycles clear, spin 1.57 rad, wait 5 s, backup 0.30 m at 0.15 m/s |
+| Command guard | `navigation_guard` checks on each command and with a 50 ms wall timer. `max_input_age_s=1.0`, `cloud_topic=/bridge/pointcloud`, `odom_topic=/odometry/filtered`. It also sends zeros after one second without smoother commands. |
+| Behavior tree | Remove reached intermediate poses within 0.35 m. Replan at 1 Hz; planner/controller contextual clear-costmap recovery; outer recovery allows 6 retries and cycles clear, spin 1.57 rad, wait 5 s, backup 0.30 m at 0.15 m/s |
 | Lifecycle | Master activates selected nodes in order: optional map server, planner, controller, behavior server, smoother, navigator. Bond timeout 4 s. Standalone component launches have their own optional managers. |
 
 Rates are configuration targets, not guaranteed measured throughput. The planner
 frequency setting is 20 Hz, while these behavior trees request periodic replanning
-at 1 Hz. Do not confuse those values. Current footprint is conservative relative
-to the Gazebo model; do not shrink it just to pass narrow-passage tests.
+at 1 Hz. For the locked Gazebo model, the furthest axle is about 0.4252 m
+from the center. Adding the 0.128 m tire radius gives 0.5532 m. Half of
+the 0.71044 m track plus half the 0.122 m tire width gives 0.41622 m.
+Rounding outward to centimeters yields the 1.12 × 0.84 m rectangle. Both
+costmaps and the mock and benchmark profiles use this nominal envelope.
+Nav2 may apply additional footprint padding. This covers locked simulation
+collisions only. Recalculate before changing steering modes or hardware.
+
+The planner checks Smac's final path using the costmap footprint, including
+rotation between adjacent poses. A boundary violation returns
+`NO_VALID_PATH` (208). This conservative check can reject a path without
+searching again. Interior obstacle checks still depend on Smac and MPPI.
+
+The guard requires advancing stamped odometry (`odom` → `base_link`), a fresh
+bridge cloud (empty is valid), and a current `map` → `base_link` transform.
+It checks ROS stamp age and elapsed wall time since new odometry and cloud
+stamps. A backwards clock jump clears both observations. Only newly received
+smoothed commands can pass once inputs recover. The guard does not cancel
+goals or pause Nav2 timers. A long outage can still cause a Nav2 abort.
+Cloud freshness cannot detect an upstream memory node re-stamping old data.
+Only one profile may own `/cmd_vel`. Stop manual teleop before navigation.
 
 ## 4. Publishers, subscribers and actions
 
@@ -115,15 +133,16 @@ private ROS implementation detail.
 | Topic | Message type | Publisher | Subscribers/consumers |
 | --- | --- | --- | --- |
 | `/perception/obstacles_only` | `vision_msgs/msg/Detection3DArray` | Real terrain node **or** obstacle memory, one selected owner; mock perception in isolated profile | `costmap_bridge_node` |
-| `/bridge/pointcloud` | `sensor_msgs/msg/PointCloud2` | Production `costmap_bridge_node`, exactly one | Global/local obstacle layers; RViz |
+| `/bridge/pointcloud` | `sensor_msgs/msg/PointCloud2` | Production `costmap_bridge_node`, exactly one | Global/local obstacle layers, guard and RViz |
 | `/camera/depth/color/points` | `sensor_msgs/msg/PointCloud2` | Actual camera/Gazebo sensor bridge | Global/local clearing sources; Perception externally |
 | `/map` | `nav_msgs/msg/OccupancyGrid` | RTAB-Map **or** selected map server, never both | Global static layer; RViz |
 | `/map_updates` | `map_msgs/msg/OccupancyGridUpdate` | Optional selected map producer; may be absent | Global static layer when updates are supplied; RViz |
-| `/odometry/filtered` | `nav_msgs/msg/Odometry` | Real EKF, or mock rover in isolated profile | Controller and navigator; smoother if closed-loop feedback is selected; probe |
+| `/odometry/filtered` | `nav_msgs/msg/Odometry` | Real EKF, or mock rover in isolated profile | Controller, navigator and guard; smoother if closed-loop feedback is selected; probe |
 | `/goal_pose` | `geometry_msgs/msg/PoseStamped` | RViz `2D Goal Pose` or external goal client | BT navigator's goal-topic interface |
 | `/plan` | `nav_msgs/msg/Path` | Real planner server | RViz/observers; navigation/controller exchange the requested path through action data |
 | `/cmd_vel_nav` | `geometry_msgs/msg/Twist` | Controller or active recovery behavior | Velocity smoother |
-| `/cmd_vel` | `geometry_msgs/msg/Twist` | Velocity smoother, sole intended command publisher | Real motor interface/Gazebo ROS→Gazebo bridge, or mock rover; probe |
+| `/cmd_vel_smoothed` | `geometry_msgs/msg/Twist` | Velocity smoother | Navigation guard |
+| `/cmd_vel` | `geometry_msgs/msg/Twist` | Navigation guard, sole intended command publisher | Real motor interface/Gazebo ROS→Gazebo bridge, or mock rover; probe |
 | `/global_costmap/costmap` | `nav_msgs/msg/OccupancyGrid` | Global costmap | RViz/diagnostic observers; never a mock input topic |
 | `/local_costmap/costmap` | `nav_msgs/msg/OccupancyGrid` | Local costmap | RViz/diagnostic observers |
 | `/global_costmap/costmap_raw`, `/local_costmap/costmap_raw` | `nav2_msgs/msg/Costmap` | Corresponding real costmap | Behavior server collision checking |
@@ -133,9 +152,9 @@ private ROS implementation detail.
 | `/trajectories` | `visualization_msgs/msg/MarkerArray` | MPPI when visualization is enabled | Optional RViz debug display |
 | `/robot_description` | `std_msgs/msg/String` | External robot-state publisher | RViz production robot model; mock view uses markers instead |
 | `/clock` | `rosgraph_msgs/msg/Clock` | One Gazebo/bag clock when using simulation time | Every node with `use_sim_time=true`; absent in the wall-time mock profile |
-| `/tf`, `/tf_static` | `tf2_msgs/msg/TFMessage` | External localization/mount owners described below | Nav2, bridge-cloud consumers, RViz and probe |
+| `/tf`, `/tf_static` | `tf2_msgs/msg/TFMessage` | External localization/mount owners described below | Nav2, guard, bridge-cloud consumers, RViz and probe |
 
-Bridge input/output are reliable, volatile, depth 10. Map consumption requests
+Bridge input/output are reliable, volatile, depth 10. The guard requests best-effort depth 1 for odometry and cloud, and reliable depth 1 for commands. Map consumption requests
 transient-local durability. Camera clouds use sensor-oriented QoS; consumers must
 match the actual publisher. RViz profiles include explicit QoS choices. Inspect
 live endpoints with `ros2 topic info TOPIC --verbose` if a producer or image changes.
@@ -169,6 +188,8 @@ stable integration contract.
 | Topic/interface | Publisher → subscriber | Type/purpose |
 | --- | --- | --- |
 | `/odometry/filtered`, `/tf` | Mock rover → real Nav2 | Synthetic localization, 50 Hz physics update; not independent localization truth |
+| `/testing/mock_rover/truth_odom` | Mock rover → trial observer | Odometry of the same simulated plant, still emitted during `freeze_odom` |
+| `/mock_perception/spawn_obstacle_full`, `/mock_perception/clear_obstacles` | Test client → mock perception | JSON `String` with position/radius, or `Empty` to clear mock boxes |
 | `/rover_marker` | Mock rover → test RViz | `MarkerArray`, visible simulated rover |
 | `/rover/joint_states` | Mock rover → optional observers | `JointState`, test visualization/telemetry |
 | `/rover/motor_rpm` | Mock rover → optional observers | `Float32MultiArray`, simulated RPM output |
@@ -212,8 +233,8 @@ of one TF edge or both a mock rover and real EKF in the same profile.
 | --- | --- |
 | `erc_path_planner path_planning.launch.py` | Real master; external map/TF/sensors by default; optional saved-real-map server and RViz |
 | `erc_path_planner planner.launch.py` | Real global planner/global costmap + its lifecycle manager; needs external map, TF and observations |
-| `erc_path_planner controller.launch.py` | Real controller/local costmap + manager; needs external localization/observations and FollowPath requests; publishes intermediate commands, needs smoother for rover motion |
-| `erc_path_planner navigation.launch.py` | Real behavior server, smoother, navigator + manager; needs running real planner/controller and localization |
+| `erc_path_planner controller.launch.py` | Real controller/local costmap + manager; needs external localization/observations and FollowPath requests; publishes intermediate commands, needs smoother and guard for rover motion |
+| `erc_path_planner navigation.launch.py` | Real behavior server, smoother, guard, navigator + manager; needs running real planner/controller and localization |
 | `erc_path_planner obstacle_bridge.launch.py` | Real bridge only, no mocked input |
 | `erc_path_planner rviz.launch.py` | Production view only |
 | `pathplanner_mock_tools mocked_planner.launch.py` | Real master + synthetic map/localization/motion/Perception, optional test RViz; self-contained isolated wall-time profile |
@@ -238,7 +259,7 @@ Planner/controller/navigation sublaunches expose `use_sim_time`, `autostart`,
 `params_file`, `odom_topic`, `manage_lifecycle` (default true). The master sets
 `manage_lifecycle=false` and uses one manager. Do not start duplicate components.
 Bridge launch exposes `use_sim_time`, `input_topic`, `output_topic`; sampling
-parameters are node parameters, not additional launch arguments. RViz exposes
+parameters are read-only node startup values. RViz exposes
 `use_sim_time`. Saved real maps can use the production map-server option; no
 synthetic map or artificial localization is installed by the production package.
 
@@ -247,8 +268,9 @@ Mock launch defaults: `use_rviz=false`, `use_mock_rover=true`,
 `target_package=erc_path_planner`, `target_launch=path_planning.launch.py`,
 `map=<mock package>/custom_maps/dummy_map.yaml`, `cmd_vel_topic=/cmd_vel`,
 `control_mode=cmd_vel`, `initial_x=0.0`, `initial_y=0.0`, `initial_yaw=0.0`,
-`scenario_id=''`, `scenarios_file=''`.
-It forces wall time, zero noise/slip, 0.9 × 0.7 m mock visual geometry,
+`scenario_id=''`, `scenarios_file=''`, `geometry_profile=nav2_nominal`,
+`seed=0`, `clear_default_obstacles=false`.
+It forces wall time, zero noise/slip, 1.12 × 0.84 m mock geometry,
 `publish_detections=true` and `publish_bridge_cloud=false`. It removes the absent
 camera-clearing source from that profile's costmap observations. It does not change
 shared mock defaults or production configuration files. An external target must
@@ -289,7 +311,7 @@ Use a fresh container name if `pathplanner-demo` already exists; do not delete a
 unrelated existing container. The following commands create one new run:
 
 ```bash
-cd /home/saif/Desktop/MESEKET/Autonmous-27/Autonmous_Ws
+cd "$HOME/Desktop/PROJECTS/SHAKHR/Autonmous-27/Autonmous_Ws"
 mkdir -p "$HOME/.codex/artifacts"
 export PP_ARTIFACTS=$(mktemp -d "$HOME/.codex/artifacts/pathplanner-demo.XXXXXX")
 export PP_XAUTH="${XAUTHORITY:-/run/user/$(id -u)/gdm/Xauthority}"
@@ -352,27 +374,30 @@ source /validation/install/setup.bash
 ros2 lifecycle get /planner_server
 ros2 lifecycle get /controller_server
 ros2 lifecycle get /bt_navigator
+ros2 topic info /cmd_vel_smoothed --verbose
 ros2 topic info /cmd_vel --verbose
 ros2 topic info /bridge/pointcloud --verbose
 ```
 
-Expected: lifecycle state `active [3]`; smoother is the sole `/cmd_vel` publisher;
+Expected: lifecycle state `active [3]`; the smoother publishes `/cmd_vel_smoothed`,
+`navigation_guard` is the sole `/cmd_vel` publisher, and the
 production bridge is the sole `/bridge/pointcloud` publisher. If either is duplicated,
 stop the extra profile before moving on.
 
 Request planning without motion, then navigation:
 
 ```bash
-ros2 run global_path_benchmarking navigation_probe \
+ros2 run global_path_benchmarking navigation_probe --mocked \
   --mode plan --goal 2 -1 0 --output /validation/plan.json
-ros2 run global_path_benchmarking navigation_probe \
+ros2 run global_path_benchmarking navigation_probe --mocked \
   --mode navigate --goal 2 -1 0 --timeout 45 --output /validation/navigation.json
 ```
 
 In test RViz, expect a mock rover, obstacle markers, costmaps and real Smac path.
-The rover should move toward (2, -1) and stop. The last validated fixture completed
-in about 4.65 s with estimated final position error about 0.30 m, within the existing
-0.35 m configured tolerance. Timing is not a fixed performance guarantee.
+The rover should move toward (2, -1) and stop. Use `--mocked` for this fixture so
+the record identifies simulated dependencies and reads the mock truth stream.
+Otherwise dependency identities default to `UNKNOWN`. A missing requested truth
+stream cannot be replaced by filtered odometry for an executed collision check.
 The probe must report `SUCCEEDED`/status 4; a visible path alone is not completion.
 `/validation/navigation.json` records actual terminal status, goal ID and samples.
 RViz's `2D Goal Pose` also works for exploration inside the synthetic map; use the
@@ -383,18 +408,18 @@ probe when you need a recorded result. Its `2D Pose Estimate` resets the mock on
 Cancel a new navigation request after half a second:
 
 ```bash
-ros2 run global_path_benchmarking navigation_probe \
+ros2 run global_path_benchmarking navigation_probe --mocked \
   --mode navigate --goal 5 -1 0 --cancel-after 0.5 \
   --output /validation/cancel.json
 ```
 
-Expected: `CANCELED`, action status 5, exit code 1 because the action did not
-succeed. This is an intentional cancellation result, not a failed build.
+Expect `CANCELED`, action status 5 and exit code 0 for the requested cancellation.
+The probe returns 0 only for a passing evaluation of the requested outcome.
 
 An out-of-map goal must fail planning without moving the rover:
 
 ```bash
-ros2 run global_path_benchmarking navigation_probe \
+ros2 run global_path_benchmarking navigation_probe --mocked \
   --mode plan --goal 100 100 0 --output /validation/out-of-map.json
 ```
 
@@ -412,20 +437,41 @@ to restore its default obstacle layout before repeatable trials. RViz's Publish
 Point tool is an alternative only if you manually add it to the toolbar; it is
 not included in the default view.
 
-### F. Terminal B: numerical checks and unresolved boundary reproduction
+### F. Check the boundary and stop-and-resume behavior
+
+Use a fresh mocked launch for this section. Stop the previous launch with
+Ctrl+C in A and restart it without the default synthetic rocks.
+
+```bash
+ros2 launch pathplanner_mock_tools mocked_planner.launch.py clear_default_obstacles:=true
+```
+
+In B, with the same sourced overlay and the six lifecycle nodes active, run
+the bridge and evaluation checks, the stale-input scenario, then the map probe.
 
 ```bash
 PATHPLANNER_RUNTIME_TESTS=1 python3 -m pytest \
-  /workspace/testing/benchmarking/pathplanning/test -q -rs -p no:cacheprovider
+  /workspace/testing/benchmarking/pathplanning/test \
+  /workspace/testing/mocks/pathplanning/pathplanner_mock_tools/test -q -rs -p no:cacheprovider
+ros2 run global_path_benchmarking scenario_benchmark_runner \
+  --mode nav_closed_loop --scenario-id stale_input_stop --timeout 45 \
+  --output-dir /validation/stale
 ros2 run global_path_benchmarking planner_map_probe --output-dir /validation/map-probe
 ```
 
-Expected in the recorded image: **47 passed, 2 PDF skips**. The map probe changes
-the selected map server's map and requests paths only. Expected current results:
-blocked-wall FAIL, too-narrow FAIL, wide-passage PASS, overall exit code 1. Those
-failures are genuine outstanding gates, not expected successful navigation.
-Do not execute the invalid returned paths. Restart the mocked launch before
-another motion trial or profile.
+Read `/validation/stale/trials/stale_input_stop.json`. The rover must receive
+motion commands before the fault. The runner freezes filtered odometry and
+obstacle updates for 2.5 s. After the 1 s limit expect zero output, including
+during recovery. The runner restores both streams and checks for movement
+on the original action and a terminal success. Look at `motion_before_freeze`,
+`stale_input_fail_closed` and `same_goal_resumed`. Missing samples cannot pass.
+This checks commanded stopping. Physical stopping distance needs separate evidence.
+
+Read `/validation/map-probe/map-scenarios.json`. The blocked wall and 0.6 m
+gap must abort with error 208 and no path. A timeout or TF error fails the gate.
+The 2.4 m gap must yield a path with valid endpoints and no swept collision.
+The probe requests no motion and changes the map. Restart the launch before
+any further navigation. These are acceptance criteria awaiting a live run.
 
 ### G. Stop this run and preserve results
 
@@ -469,7 +515,7 @@ Use a separate sourced container terminal for each of these four launches:
 ```bash
 # Real Gazebo world, rover and sensor bridges; no artificial map/localization TF.
 ros2 launch my_robot_description gazebo.launch.py \
-  'world:=final_world_R&A.world' \
+  steering_mode:=locked 'world:=final_world_R&A.world' \
   bridge_sim_tf:=false publish_map_tf:=false publish_camera_tf:=false
 ```
 
@@ -504,11 +550,10 @@ Do not replace SLAM with an identity transform and call the result real-SLAM val
 
 ## 10. Agent handoff and evidence maintenance
 
-The current task state is: packaging/interfaces/runbooks implemented; core mocked
-operation passes; the boundary and stale-input gates fail; full Gazebo motion is
-blocked by localization. No freshness policy choice has been recorded. Next work
-is the specific boundary investigation, explicit stale-input policy/enforcement,
-and coordination with the existing SLAM localization investigation.
+Next run the two focused checks in section 8F. Save the actual gate outcomes,
+goal IDs and traces outside the source tree. Verify independent odometry,
+Perception and TF outages separately. Repeat the stationary Gazebo localization
+check with the current rover before attempting closed-loop Gazebo navigation.
 
 Do not duplicate mocks, fork a second testing hierarchy, move artificial TF back
 into production, change shared SLAM mock defaults, relax collision thresholds,

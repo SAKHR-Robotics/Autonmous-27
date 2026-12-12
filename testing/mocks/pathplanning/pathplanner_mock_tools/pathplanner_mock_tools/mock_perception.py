@@ -36,8 +36,8 @@ from terrain_geometry_msgs.msg import ObstacleFeature, ObstacleFeatureArray
 
 
 class MockPerception(Node):
-    def __init__(self):
-        super().__init__('mock_perception')
+    def __init__(self, *, parameter_overrides=None):
+        super().__init__('mock_perception', parameter_overrides=parameter_overrides)
 
         self.declare_parameter('publish_rate', 10.0)
         self.declare_parameter('frame_id', 'map')

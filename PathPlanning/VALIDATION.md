@@ -1,4 +1,27 @@
-# PathPlanner validation — 20 November 2026
+# PathPlanner validation
+
+## 12 December 2026 · RoverNewModel
+
+The four-package symlink build completed in `autonomous27:jazzy`.
+The installed package lists `navigation_guard` and `costmap_bridge_node`.
+The Nav2 plugin index contains `planner_plugin.xml`. Build log on this host:
+`/home/saif/.codex/artifacts/pathplanner-20261212-hH8sPB/latest-build.log`.
+
+The source now wraps Smac to reject swept map-edge violations (PP10).
+For PP11, the chosen policy is to hold zero velocity while inputs are stale
+and allow the same active goal to resume. The initial age limit is 1 s.
+The guard owns `/cmd_vel` after the smoother. Locked MarsRover1 uses a
+1.12 × 0.84 m nominal footprint. The old 0.6 and 2.4 m map fixtures used
+integer truncation and produced 10 and 46 cells at 5 cm. The updated fixtures
+use 12 and 48 cells respectively.
+
+The build does not establish live behavior. The
+[current acceptance procedure](info.md#f-check-the-boundary-and-stop-and-resume-behavior)
+covers PP10, PP11 and bridge regressions. The runtime outcomes and a new
+stationary SLAM check (PP12) remain pending. All commands, ownership statements
+and results below refer to the November revision.
+
+## Historical run · 20 November 2026
 
 ## Result
 
@@ -81,7 +104,7 @@ runtime reset; their earlier observed results remain historical evidence above.
 
 Prepare/build the disposable container using the
 [production guide](info.md#8-see-real-pathplanner-in-action-with-mocked-dependencies) and
-[mock build instructions](../testing/mocks/pathplanning/pathplanner_mock_tools/README.md#build-inside-the-existing-jazzy-image).
+[mock build instructions](../testing/mocks/pathplanning/pathplanner_mock_tools/README.md#build-and-launch-inside-autonomous27jazzy).
 Run only one dependency profile in each ROS domain/container.
 
 ```bash
