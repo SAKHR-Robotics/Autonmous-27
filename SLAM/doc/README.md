@@ -1,16 +1,17 @@
 # SLAM — ROS 2 Jazzy / Ubuntu 24.04
 
-**Start with [info.md](info.md)**: the consolidated module specification and
-operating guide. It contains architecture/flowcharts, publishers/subscribers,
-types/QoS, TF/clock ownership, launch options, required mocks, Docker/Gazebo/RViz
-steps, test commands and explicit failed/blocked/pending work. Agents should read
-it before routine work and update it alongside interface/behavior changes.
+**Start with [info.md](info.md)** for the current module specification,
+flowcharts, publishers, subscribers, QoS, TF, clocks, mocks and open work.
 
-[The running guide](rover_slam/README.md) provides additional usage examples for
-standalone Gazebo, hardware, individual stages and whole-system use.
-Implementation status and remaining checks: [SLAMImprovments.md](SLAMImprovments.md).
-Current launch inventory, staged review and Docker evidence:
-[VALIDATION.md](VALIDATION.md).
+| Task | Guide |
+| --- | --- |
+| Find the source and understand the estimators | [Architecture](ARCHITECTURE.md) |
+| Build, launch or run individual stages | [Running guide](RUNNING.md) |
+| Check known failures and reproduce measurements | [Validation record](VALIDATION.md) |
+| Review earlier proposals and task records | [Historical references](#historical-references) |
+
+Keep all SLAM Markdown under `SLAM/doc/`. Update the relevant guide above
+before creating another file. Follow the [project rule](../../GEMINI.md#module-documentation).
 
 ## What runs here
 
@@ -40,11 +41,11 @@ marker landmarks are not automatically surveyed global-position fixes.
 
 | Location | Responsibility |
 | --- | --- |
-| `rover_slam/rover_slam/` | Encoder processing, pure wheel math, slip assessment |
-| `rover_slam/launch/` | Independent stages, production master, optional sensor driver/TF/RViz |
-| `rover_slam/config/` | Geometry profiles, EKF/RTAB-Map settings, optional costmap, RViz views |
-| `../testing/mocks/slam/slam_mock_tools/` | Dependency sensor adapter, RGB loss gate, landmark/obstacle smoke fixtures |
-| `../testing/benchmarking/slam/slam_test_tools/` | EKF monitor, wrappers, compatibility adapters and regressions |
+| `../rover_slam/rover_slam/` | Encoder processing, pure wheel math, slip assessment |
+| `../rover_slam/launch/` | Independent stages, production master, optional sensor driver/TF/RViz |
+| `../rover_slam/config/` | Geometry profiles, EKF/RTAB-Map settings, optional costmap, RViz views |
+| `../../testing/mocks/slam/slam_mock_tools/` | Dependency sensor adapter, RGB loss gate, landmark/obstacle smoke fixtures |
+| `../../testing/benchmarking/slam/slam_test_tools/` | EKF monitor, wrappers, compatibility adapters and regressions |
 
 Production starts no synthetic inputs or artificial map/odom localization.
 The retained `ekf_validator.launch.py` is an explicit compatibility entry point
@@ -62,7 +63,7 @@ To test SLAM without real Perception or planning, choose one setup:
 The local mocked setup does **not** supply camera/depth data and cannot test
 RTAB-Map mapping. Do not start an artificial localization/TF publisher, ArUco
 stub or costmap stub for either baseline. See the
-[standalone test commands and mock responsibilities](rover_slam/README.md#standalone-local-test-without-gazebo)
+[standalone test commands and mock responsibilities](RUNNING.md#standalone-local-test-without-gazebo)
 before starting a test.
 
 The reviewed Rover description leaves `base_link` as the root for the EKF and
@@ -99,3 +100,14 @@ profiles require measurement. Planar TF does not establish physical roll/pitch;
 keep Perception's gravity-dependent terrain risk disabled until that is solved.
 Diagnostics are not a motor interlock. See [the staged review](VALIDATION.md)
 for Docker/Gazebo evidence and remaining accuracy/hardware checks.
+
+## Historical references
+
+These records describe previous designs and test plans. Use the current
+guides above for launch commands, agent instructions and readiness decisions.
+
+- [Implementation history](archive/SLAMImprovments.md) and [task proposals](archive/SlamTasks.md)
+- [Problems and proposed solutions](archive/SlamProp%26Sol.md)
+- [Early roadmap](archive/SlamAiGuide.md) and [HTML working guide](archive/SlamAIWorkingGuide.html)
+- [Earlier nodes and topics](archive/slam_nodes_and_topics.md) and [HTML version](archive/slam_nodes_and_topics.html)
+- [SLAM overview](archive/saif%20SLAM.html)

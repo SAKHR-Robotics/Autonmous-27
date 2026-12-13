@@ -11,6 +11,13 @@ ROS 2 (Jazzy/Humble) autonomous rover system for simulation, state estimation, p
 - **NEVER search build/install artifacts**: Always exclude `build/`, `install/`, `log/`, and `.git/`.
 - **Target searches by subsystem**: Confine queries directly to the target package directory (`SLAM/rover_slam`, `Perception/marker_detection`, `PathPlanning/erc_path_planner`, `Rover/my_robot_description`).
 
+### Module documentation
+
+- Keep new module Markdown in `<module>/doc/`. Keep project-wide instructions and the workspace overview at the repository root.
+- Update an existing guide whenever possible. For a distinct new guide, add a link in the module documentation index. Avoid per-folder `ARCHITECTURE.md` files and separate reports for each run.
+- All SLAM Markdown belongs under [SLAM/doc/](SLAM/doc/README.md). Update [info.md](SLAM/doc/info.md) for interfaces and behavior, [RUNNING.md](SLAM/doc/RUNNING.md) for commands, [ARCHITECTURE.md](SLAM/doc/ARCHITECTURE.md) for design and [VALIDATION.md](SLAM/doc/VALIDATION.md) for measured results.
+- Keep superseded references in `doc/archive/`. Keep raw logs, databases and recordings outside the source tree. When moving a guide, update its incoming and outgoing links.
+
 ### Build & Execution Standards
 - **Symlink Builds**: Always build with symlinks to avoid re-compiling Python scripts:
   ```bash

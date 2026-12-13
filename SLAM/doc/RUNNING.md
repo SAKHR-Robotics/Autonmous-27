@@ -1,23 +1,23 @@
 # rover_slam running guide
 
-**Read [SLAM/info.md](../info.md) first** for the consolidated specification,
+**Read [SLAM/doc/info.md](info.md) first** for the consolidated specification,
 architecture, topics/publishers/subscribers, QoS/TF, launch defaults, required
 mocks, current readiness and the complete Docker-to-RViz procedure. This guide
 retains focused usage examples. The fusion default is unchanged; localization
-accuracy and full clock-reset recovery remain unresolved.
+accuracy remains unresolved. Follow the [manual reset procedure](info.md#manual-recovery) after a world reset.
 
 Target: **Linux, Ubuntu 24.04, ROS 2 Jazzy**. Run commands from the workspace
 root (`Autonmous_Ws`), not from this package directory. Source ROS and the
-workspace overlay in every terminal. See [the work record](../SLAMImprovments.md)
+workspace overlay in every terminal. See [the work record](archive/SLAMImprovments.md)
 for verification evidence and pending checks.
-The [current staged review](../VALIDATION.md) supersedes historical verification
+The [current staged review](VALIDATION.md) supersedes historical verification
 claims. The coordinated Rover description now leaves `base_link` unparented
 for EKF TF and publishes `base_link -> base_footprint`. Sensor startup passes
 are separate from the pending trajectory/map accuracy gates.
 
 ## 1. Build and understand the inputs
 
-For the prescribed unchanged Docker image, use [the isolated review commands](../VALIDATION.md)
+For the prescribed unchanged Docker image, use [the isolated review commands](VALIDATION.md)
 and its installed dependencies. The `rosdep` step below is for separately
 provisioning a deployment environment, not for altering the validation image.
 
@@ -82,7 +82,7 @@ are started together by `local_mocked.launch.py`; do not launch them again.
 Run the commands below **inside the existing `autonomous27:jazzy` Docker
 environment**, with the workspace mounted at `/workspace` and a writable
 artifact directory at `/validation`. Container creation/entry commands are in
-[the Docker validation record](../VALIDATION.md#reproduction-commands-and-shutdown).
+[the Docker validation record](VALIDATION.md#reproduction-commands-and-shutdown).
 Use the same isolated `ROS_DOMAIN_ID` in every terminal, with no other sensor
 or localization publishers. This profile uses wall time; it needs no `/clock`.
 

@@ -44,5 +44,5 @@ python3 -m pytest testing/mocks/slam/slam_mock_tools/test -q -p no:cacheprovider
 ```
 
 Use the isolated Docker build and evidence commands in
-[SLAM/VALIDATION.md](../../../../SLAM/VALIDATION.md). Generated results belong
+[SLAM/doc/VALIDATION.md](../../../../SLAM/doc/VALIDATION.md). Generated results belong
 outside source packages.

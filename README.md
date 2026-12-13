@@ -30,7 +30,7 @@ The EKF owns odom to base_link. RTAB-Map owns map to odom. Keep manual control a
 ## 📁 Repository Directory Structure
 
 *   **[Rover/my_robot_description](Rover/my_robot_description)** - CAD URDF model description, sensor mount configurations, and Gazebo simulation launch files.
-*   **[SLAM/rover_slam](SLAM/rover_slam)** - State estimation (EKF `robot_localization`), RTAB-Map SLAM, visual odometry helper, slip checking, and TF broadcasting.
+*   **[SLAM](SLAM/doc/README.md) · [rover_slam package](SLAM/rover_slam)** - State estimation (EKF `robot_localization`), RTAB-Map SLAM, visual odometry helper, slip checking, and TF broadcasting.
 *   **[Perception/marker_detection](Perception/marker_detection)** - ArUco marker detection, 6-DoF pose estimation, marker mapping and target tracking.
 *   **[PathPlanning/erc_path_planner](PathPlanning/erc_path_planner)** - Nav2 stack configuration (Smac Hybrid A*, MPPI), behavior trees, and costmap bridging.
 *   **[Control](Control)** - Motor control architectures, teleoperation scripts, and control documentation.

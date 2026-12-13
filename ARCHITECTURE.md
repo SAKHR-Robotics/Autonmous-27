@@ -34,7 +34,7 @@ Gazebo resolves the selected world, terrain, marker boards and rocks. Camera ray
 
 **Check.** Start with empty_with_sensors.sdf from the rover package. Then select the quoted Mars Yard file and confirm all camera streams before comparing maps.
 
-## [Localization and mapping](SLAM/ARCHITECTURE.md)
+## [Localization and mapping](SLAM/doc/ARCHITECTURE.md)
 
 The slip filter changes wheel uncertainty using IMU evidence. A planar extended Kalman filter (EKF) fuses velocity and inertial observations in odom. RTAB-Map combines filtered odometry, RGB, depth and calibration for graph updates and global mapping.
 
@@ -42,7 +42,7 @@ The slip filter changes wheel uncertainty using IMU evidence. A planar extended 
 
 **Check.** Compare stationary and turning trajectories to independent truth. Inspect raw, slip-adjusted and fused velocity before attributing drift to loop closure.
 
-## [Estimator interfaces](SLAM/rover_slam/ARCHITECTURE.md)
+## [Estimator interfaces](SLAM/doc/ARCHITECTURE.md#estimator-interfaces)
 
 The master uses /odom from Gazebo. For wheel inputs enable the converter and choose /wheel/odom_raw. Slip publishes /wheel/odom_filtered. The 30 Hz EKF owns odom to base_link and publishes /odometry/filtered. RTAB-Map owns map to odom, /map and /mapPath.
 

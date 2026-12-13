@@ -5,7 +5,7 @@
 
 These are **testing-only helpers**, not a completed tester/referee/benchmark.
 The production module guide contains the full terminal sequence:
-[SLAM running guide](../../../../SLAM/rover_slam/README.md).
+[SLAM running guide](../../../../SLAM/doc/RUNNING.md).
 
 ## Real local estimator with selected mocked dependencies
 
@@ -16,7 +16,7 @@ Mock rover odometry is isolated on `/testing/slam/truth`; only the real EKF
 publishes `/odometry/filtered`. Geometry is explicitly 0.128 m radius / 0.71044 m
 track with zero noise/slip. Production launch defaults remain unchanged.
 
-Use the [isolated Docker commands and current results](../../../../SLAM/VALIDATION.md).
+Use the [isolated Docker commands and current results](../../../../SLAM/doc/VALIDATION.md).
 Build the shared mock package and `terrain_geometry_msgs` as well as the SLAM
 packages before using this profile. In separate sourced container terminals:
 
@@ -132,5 +132,5 @@ Moving RGB-D feeders, full accuracy referees, mission benchmark runners and
 broader scene truth tooling remain later testing work. The local nominal
 adapter/observer above does not replace them.
 SLAM requirements and the pending TestingPlan.md reconciliation are recorded in
-[SLAMImprovments.md](../../../../SLAM/SLAMImprovments.md). Historical test design
+[SLAMImprovments.md](../../../../SLAM/doc/archive/SLAMImprovments.md). Historical test design
 files elsewhere in this folder are proposals, not runnable implementation.

@@ -1,6 +1,6 @@
 # SLAM improvements: implementation and resume record
 
-Current review: [VALIDATION.md](VALIDATION.md), 2026-11-19/20 on
+Current review: [VALIDATION.md](../VALIDATION.md), 2026-11-19/20 on
 `TestingValidation`. The sections below retain the historical implementation
 record and old folder/branch names. They do not supersede current runtime
 evidence or authorize pushing/merging this shared validation branch.

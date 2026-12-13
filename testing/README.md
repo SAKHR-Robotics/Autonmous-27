@@ -116,7 +116,7 @@ and awaiting clean Jazzy Docker build/runtime verification:
 | Perception mocks | [Package README](mocks/perception/perception_test_tools/README.md), [scenarios and commands](mocks/perception/Readme.md) | Live synthetic sensor scenes and offline terrain generator. Historical synthetic checks do not establish real perception or mission accuracy. |
 | SLAM mocks | [Package README](mocks/slam/slam_mock_tools/README.md) | Shared-rover sensor adapter, RGB dropout gate and legacy smoke stubs. Adapter consistency is checked; fixed landmark stubs are not positive landmark acceptance. |
 | PathPlanner benchmark | [README](benchmarking/pathplanning/README.md), [evidence](benchmarking/pathplanning/VALIDATION.md) | Evaluator/report corrections checked; complete mission, trial accounting and swept-footprint validation remain pending. |
-| SLAM validation | [Testing guide](benchmarking/slam/slam_test_tools/README.md), [production evidence](../SLAM/VALIDATION.md) | Local mocked and Gazebo stages recorded; drift, reset recovery and other accuracy/visual gates remain open. |
+| SLAM validation | [Testing guide](benchmarking/slam/slam_test_tools/README.md), [production evidence](../SLAM/doc/VALIDATION.md) | Local mocked and Gazebo stages recorded; drift, reset recovery and other accuracy/visual gates remain open. |
 | Perception timing | [Package README](benchmarking/perception/perception_benchmark_tools/README.md) | Offline helper timings only; not a mission accuracy observer or production-node rate. |
 
 Shared rules remain: document a boundary, check inputs/mocks, evaluate one real

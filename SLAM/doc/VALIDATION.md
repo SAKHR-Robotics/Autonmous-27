@@ -97,8 +97,8 @@ guide. When finished, stop both launches in that order and run
 Review dates: 2026-11-19/20. Branch: `TestingValidation`; initial revision
 `5916db1`. Other agents' later commits on this shared branch are preserved.
 This record supersedes historical task completion claims for current readiness.
-Read alongside [the running guide](rover_slam/README.md) and
-[Perception's measured limits](../Perception/INTEGRATION_REVIEW.md).
+Read alongside [the running guide](RUNNING.md) and
+[Perception's measured limits](../../Perception/INTEGRATION_REVIEW.md).
 
 ## Scope, environment and coordination
 

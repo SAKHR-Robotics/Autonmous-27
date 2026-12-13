@@ -5,7 +5,7 @@
 > full-3D, PoseStamped landmark and completed benchmark claims below are not
 > current acceptance evidence.
 
-> 💡 **AI Assistant Directive:** This document is the primary reference and roadmap for AI assistants and human engineers developing the SLAM Subsystem (`rover_slam`). When completing a task or editing files, you **MUST update the task checkboxes (`- [✓]`) and validation milestone checkpoints** below.
+> Archived instructions below describe the original project. Follow the [current documentation rule](../../../GEMINI.md#module-documentation) for new work.
 
 ---
 

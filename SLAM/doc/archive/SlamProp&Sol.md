@@ -1,5 +1,7 @@
 # SLAM Subsystem: Problems, Root Causes & Actionable Solutions
 
+> Historical proposals. Check the [validation record](../VALIDATION.md) for current findings.
+
 This document outlines every identified issue in the current SLAM subsystem (`rover_slam`), its technical root cause, and the step-by-step solution to ensure full functionality and seamless integration with the 4-wheel rover, Perception, and PathPlanning.
 
 ---

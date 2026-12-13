@@ -12,7 +12,7 @@ modules** run unmodified and emit their real outputs for assessment.
 
 SLAM's local mocked launch and evidence are in
 [slam_test_tools](../benchmarking/slam/slam_test_tools/README.md) and
-[SLAM/VALIDATION.md](../../SLAM/VALIDATION.md). Perception's system limits
+[SLAM/doc/VALIDATION.md](../../SLAM/doc/VALIDATION.md). Perception's system limits
 are in [Perception/INTEGRATION_REVIEW.md](../../Perception/INTEGRATION_REVIEW.md).
 Global RTAB-Map mapping requires Gazebo (`final_world_R&A.world`) or `rosbag2`
 playback for coherent moving RGB-D imagery.
