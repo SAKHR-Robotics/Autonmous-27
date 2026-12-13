@@ -120,6 +120,29 @@ def test_launch_urdf_rep103_enhancement():
     builder = runpy.run_path(os.path.join(rover_dir, 'launch', 'mars_rover1_description.py'))
     description = ET.fromstring(builder['build_description'](
         os.path.join(rover_dir, 'urdf', 'MarsRover1.urdf'), rover_dir))
+    bridge = builder['optical_bridge_options']('marsyard')
+    assert bridge['parameters'] == [{'override_frame_id': 'camera_color_optical_frame'}]
+    assert {target for _, target in bridge['remappings']} == {
+        '/camera/image_raw', '/camera/depth/image_raw', '/camera/camera_info'}
+    # Compose the actual mount chain. XYZ cloud axes are body-like, unlike RGB-D.
+    parents = {j.find('child').get('link'): j for j in description.findall('joint')}
+    for child, expected in (
+            ('MarsRover1/camera_link/camera', np.eye(3)),
+            ('camera_color_optical_frame', np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]]))):
+        rotation = np.eye(3)
+        visited = set()
+        while child != 'base_link':
+            assert child not in visited
+            visited.add(child)
+            joint = parents[child]
+            assert joint.get('type') == 'fixed'
+            roll, pitch, yaw = map(float, joint.find('origin').get('rpy').split())
+            for axis, angle in enumerate((roll, pitch, yaw)):
+                c, s = math.cos(angle), math.sin(angle)
+                rx = np.array([[1, 0, 0], [0, c, -s], [0, s, c]])
+                rotation = np.roll(rx, (axis, axis), axis=(0, 1)) @ rotation
+            child = joint.find('parent').get('link')
+        np.testing.assert_allclose(rotation, expected, atol=1e-5)
     for color in ('depth', 'color'):
         joint = description.find(f"joint[@name='camera_{color}_optical_frame_joint']")
         assert joint.find('parent').get('link') == 'MarsRover1/camera_link/camera'

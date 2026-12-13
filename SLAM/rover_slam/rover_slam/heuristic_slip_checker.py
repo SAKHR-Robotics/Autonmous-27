@@ -285,7 +285,8 @@ class HeuristicSlipCheckerNode(Node):
         self._last_clock = self.get_clock().now().nanoseconds/1e9
         self.single_wheel_slip = False
         self.health = 'waiting for wheel odometry'
-        self.buffer = Buffer()
+        # Follow simulation time so pre-rewind dynamic TF cannot mask new data.
+        self.buffer = Buffer(node=self)
         self.listener = TransformListener(self.buffer,self)
         self.sub_wheel_odom = self.create_subscription(Odometry,self.settings['raw_odom_topic'],self._wheel_odom_callback,10)
         self.sub_imu = self.create_subscription(Imu,self.settings['imu_topic'],self._imu_callback,qos_profile_sensor_data)
@@ -315,7 +316,13 @@ class HeuristicSlipCheckerNode(Node):
         self.single_wheel_slip = msg.data
 
     def _imu_callback(self,msg):
-        self._imu_receipt = self._now()
+        now = self._now()
+        stamp = self._stamp(msg)
+        if not 0 <= now - stamp <= self.settings['imu_timeout_sec']:
+            return
+        if self.latest_imu is not None and stamp <= self._stamp(self.latest_imu):
+            return
+        self._imu_receipt = now
         self.latest_imu = msg
 
     def _body_imu(self, target, odom_stamp, now):

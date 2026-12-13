@@ -1,5 +1,99 @@
 # Production SLAM staged review
 
+## MarsRover1 stages 1 and 2 — 13 December 2026
+
+Based on `RoverNewModel` at `584c556`, image `autonomous27:jazzy`
+(`d952a9381d1f`). This section updates the older Rover results below.
+The operator owns session reset. No automatic relaunch or database deletion.
+The production EKF profile and selected fusion inputs are unchanged.
+
+### Results
+
+| Check | Verdict and evidence |
+| --- | --- |
+| Geometry and interfaces | Passed for locked steering. Both direct and YAML encoder settings use 0.128 m radius and 0.71044 m track. Wheel sign, scale and quarter circles checked analytically. Images and calibration reported `camera_color_optical_frame`. XYZ reported `MarsRover1/camera_link/camera`. The URDF chain maps optical Z to forward. |
+| Parked and moving accuracy | Failed. Native Gazebo model movement stayed below 0.01 mm during the initial parked interval. Launching with the world gave 119.42 m additional EKF drift over eight simulated seconds. Starting after settling still gave 23.64 m. Raw wheel odometry stayed still but reached 0.80 m position error during the route. |
+| Input handling | Passed package checks including a rotated IMU, loss and recovery, delayed and duplicate IMU, future timestamps, old dynamic TF removal and static mount retention. 50 local tests passed. This does not cover the external EKF's own raw IMU subscription. |
+| Pause and resume | Passed. Time held at 48.612 s for 2.43 wall seconds. Observed 145 fresh EKF and four fresh RTAB-Map Info messages after resume. |
+| Full reset without intervention | Failed ten-second recovery. At rewind from about 51.7 s the model disappeared from the native pose stream and scene. IMU and wheel data stopped. Camera headers continued. A separate isolated EKF rewind had also failed with continuous wheel data. |
+| Manual restart | Passed for data flow. Recreating just the entity produced a duplicate visual and camera creation error. Stopping both launches and starting the world, Rover and SLAM again with a fresh database restored the streams without that error. Prior databases were saved. See [operator steps](info.md#manual-recovery). |
+| Untested | Physical calibration, measured camera target projection, map geometry, positive landmark acceptance, complete loop closure and hardware. Terrain classification remains unreliable. |
+
+### Diagnostic comparison
+
+Compared native `MarsRover1` model poses on
+`/world/marsyard/dynamic_pose/info` with the real EKF and a separate
+diagnostic EKF. Both consumed the same filtered wheels and used the same
+fusion settings. The diagnostic input rotated IMU vectors and relative
+orientation into body axes using the static mount. It assumed Gazebo's
+zero covariance arrays and did not compensate the IMU lever arm.
+Its TF and odometry outputs were isolated from production. No ground truth
+was fed back. The diagnostic EKF started later, so compare only the shared
+interval. Nearest stamps within 50 ms, one initial planar alignment per
+estimate, 767 of 767 diagnostic samples matched. Errors accumulate from
+that alignment through all segments.
+
+| Phase | Default max XY error (m) | Diagnostic max XY error (m) |
+| --- | ---: | ---: |
+| Rest, 6.531 simulated seconds | 22.384 | 0.0037 |
+| Straight | 57.787 | 0.369 |
+| Left | 123.333 | 0.986 |
+| Right | 235.987 | 1.578 |
+| Stop | 338.130 | 1.789 |
+| Reverse | 528.333 | 2.377 |
+| Final rest | 854.558 | 3.221 |
+
+The parked sensor reported about (0.306, 0.406, 9.797) m/s² and near-zero
+yaw while the mount had approximately −90° yaw and the production estimate
+started near +90°. The large change with axis handling implicates the IMU
+orientation and gravity path. The comparison cannot isolate the exact
+internal cause. Motion still fails and the diagnostic is outside production.
+Do not use these estimates to drive autonomously.
+
+### Repeat the production check
+
+From the workspace root, use separate shells for each launch. Use a new
+output directory for every run. No testing package is needed.
+
+```bash
+out=$(mktemp -d)
+docker run --rm -d --name slam-mars-1213 --network none -u "$(id -u):$(id -g)" \
+  -v "$PWD":/workspace:ro -v "$out":/v -w /v -e HOME=/v -e ROS_DOMAIN_ID=87 \
+  -e PYTHONDONTWRITEBYTECODE=1 -e LIBGL_ALWAYS_SOFTWARE=1 -e GZ_PARTITION=slam1213 \
+  autonomous27:jazzy sleep infinity
+docker exec slam-mars-1213 bash -ec 'source /opt/ros/jazzy/setup.bash
+colcon build --symlink-install --base-paths /workspace/SLAM/rover_slam /workspace/Rover/my_robot_description /workspace/worlds'
+docker exec -it slam-mars-1213 bash
+```
+
+Inside each shell source both setups. Run the suite before starting Gazebo.
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source /v/install/setup.bash
+ROS_DOMAIN_ID=72 python3 -m pytest /workspace/SLAM/rover_slam/test -q -p no:cacheprovider
+# Terminal A
+ros2 launch my_robot_description gazebo.launch.py 'world:=final_world_R&A.world' gui:=false steering_mode:=locked bridge_sim_tf:=false publish_map_tf:=false
+# Terminal B after setup
+ros2 launch rover_slam slam_bringup.launch.py use_sim_time:=true database_path:="/v/$(date +%s%N).db"
+```
+
+Stop motion before reproducing the following controls in this isolated
+simulation. The last command removes the spawned model in this setup.
+
+```bash
+gz service -s /world/marsyard/control --reqtype gz.msgs.WorldControl --reptype gz.msgs.Boolean --timeout 3000 --req "pause: true"
+gz service -s /world/marsyard/control --reqtype gz.msgs.WorldControl --reptype gz.msgs.Boolean --timeout 3000 --req "pause: false"
+gz service -s /world/marsyard/control --reqtype gz.msgs.WorldControl --reptype gz.msgs.Boolean --timeout 3000 --req "reset: {all: true}"
+```
+
+Use Ctrl+C in B, wait for database save, then Ctrl+C in A. Repeat A and B
+for manual recovery. Check the sensor and output stamps in the operating
+guide. When finished, stop both launches in that order and run
+`docker stop --timeout 10 slam-mars-1213` on the host.
+
+## Previous review
+
 Review dates: 2026-11-19/20. Branch: `TestingValidation`; initial revision
 `5916db1`. Other agents' later commits on this shared branch are preserved.
 This record supersedes historical task completion claims for current readiness.

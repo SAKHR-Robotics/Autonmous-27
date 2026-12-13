@@ -7,6 +7,23 @@ import pytest
 from rover_slam.heuristic_slip_checker import SlipCheckerCore
 
 
+@pytest.mark.parametrize('direction', [-1., 1.])
+def test_matched_and_blocked_takeoff_with_identical_wheel_ramp(direction):
+    """Changing only the chassis acceleration must distinguish a blocked start."""
+    moving, blocked = SlipCheckerCore(), SlipCheckerCore()
+    acceleration = direction * .12
+    for step in range(101):
+        elapsed = step * .02
+        speed = acceleration * elapsed
+        healthy = moving.evaluate(speed, 0., 0., acceleration, 1. + elapsed)
+        stalled = blocked.evaluate(speed, 0., 0., 0., 1. + elapsed)
+        assert not healthy[0]
+    assert stalled[0]
+    assert 'StalledOnTakeoff' in blocked.last_slip_reason
+    assert stalled[1] > healthy[1]
+    assert stalled[2] > healthy[2]
+
+
 @pytest.mark.parametrize('direction', [1., -1.])
 def test_matched_braking_does_not_latch_obstacle_stall(direction):
     core = SlipCheckerCore()

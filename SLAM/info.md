@@ -2,7 +2,8 @@
 
 **Read this file first.** It consolidates the module's architecture, packages,
 interfaces, launch choices, dependency mocks, run commands and outstanding work.
-Reconciled with source at `b053825`, 20 November 2026, on `TestingValidation`.
+MarsRover1 geometry and manual recovery reviewed on `RoverNewModel`,
+13 December 2026. Earlier checkpoints below used `TestingValidation`.
 SLAM implementation/evidence checkpoint: `edf9185`; standalone documentation:
 `93011f0`. Later shared-branch commits are preserved.
 
@@ -21,7 +22,8 @@ reference, not a promise that future code changes cannot make it stale.
 | Passed bounded Gazebo recovery | RGB interruption stopped mapping updates while local odometry continued; mapping resumed after RGB restoration |
 | Failed: current turn consistency | Ideal fixture max position error 0.32646 m using forward + lateral acceleration; forward-only scratch profile 0.00280 m. Both passed the input contracts. This is not physical accuracy evidence. |
 | Failed: remaining Gazebo accuracy | Separate native-truth runs: production max local/global error 0.5840/0.5367 m; forward-only candidate 0.2548/0.2512 m. Different runs, not identical recorded-sensor replay. No accuracy pass assigned. |
-| Failed: clock reset | Simulator reset accepted; no new-clock EKF odometry or RTAB-Map Info updates observed during ten subsequent wall seconds. Exact fault location remains unresolved. |
+| Manual reset required | Full Mars Yard reset removed the spawned rover. Camera topics continued even while IMU and odometry stopped. [Restart manually](#manual-recovery). |
+| Failed stationary accuracy | MarsRover1 stayed still while the default EKF drifted 23.64 m during the settled eight-second test. Keep autonomous driving disabled during diagnostics. |
 | Reported integration failure | PathPlanner PP12 reports a stationary rover near its origin while EKF ends near (-1.39, 86.96) m. This is a diagnostic mismatch, not a timestamp-aligned score; not independently reproduced in this documentation change. See [PathPlanner evidence](../PathPlanning/VALIDATION.md). |
 | Failed: optional startup/shutdown | Costmap activation without required map TF aborted on shutdown; some Gazebo servers required scoped shutdown escalation |
 | Blocked | Physical RealSense startup: prescribed image lacks `realsense2_camera`; physical sensor calibration/device checks are unavailable |
@@ -172,9 +174,12 @@ map
  └─ odom                         RTAB-Map only
      └─ base_link                EKF only
          ├─ base_footprint       Rover fixed joint, -0.4282915 m Z
-         ├─ imu_link             Rover/calibrated sensor mount
-         └─ camera_link         Rover/calibrated sensor mount
-             └─ optical frames including MarsRover1/camera_link/camera
+         └─ Rover                CAD frame
+             ├─ imu_link
+             └─ camera_link
+                 └─ MarsRover1/camera_link/camera   native XYZ cloud
+                     ├─ camera_color_optical_frame  RGB, depth and calibration
+                     └─ camera_depth_optical_frame
 ```
 
 Frames use body X forward/Y left/Z up; optical X right/Y down/Z forward. Position
@@ -206,8 +211,10 @@ Matched braking is not classified as collision in the tested regressions.
 Small encoder resets indistinguishable from motion need a driver session reset.
 
 All simulated nodes must use the same `/clock`; hardware uses wall time.
-Preprocessor clock-reset tests pass, but complete EKF/RTAB-Map recovery failed
-in Gazebo despite `reset_on_time_jump=true`. A frozen simulation also freezes
+The slip filter follows the node clock for TF and ignores stale, future,
+duplicate and out-of-order IMU samples. This check covers its own input only.
+The default EKF reads the original IMU independently. Preprocessor recovery
+does not restart SLAM. A frozen simulation also freezes
 ROS-time watchdog timers; do not treat their silence as a wall-time safety check.
 
 ## 5. Launch inventory and configurable options
@@ -378,14 +385,16 @@ does all of these. Do not also start `spawn_rover.launch.py`.
 ```bash
 ros2 launch my_robot_description gazebo.launch.py \
   'world:=final_world_R&A.world' \
-  bridge_sim_tf:=false publish_map_tf:=false publish_camera_tf:=false
+  steering_mode:=locked bridge_sim_tf:=false publish_map_tf:=false publish_camera_tf:=false
 ```
 
-Wait for Mars Yard/rover, play simulation and let the rover settle. The launch's
-unoverridden default world is `world1.world`; keep the explicit selected world.
+Wait for Mars Yard/rover, play simulation and let the rover settle. Keep the
+explicit selected world. Locked steering uses differential wheel odometry.
+Coordinated steering supplies simulator pose feedback and cannot independently
+validate wheel accuracy.
 The ampersand must remain quoted. For a world already running, use only
 `spawn_rover.launch.py world:=marsyard` with the same three false TF switches;
-its current implementation hardcodes the internal name `marsyard`.
+use the actual world name when selecting another scene.
 
 **Terminal B: real SLAM + global RViz.** Source the common environment first.
 
@@ -400,6 +409,42 @@ Expected core nodes: `/heuristic_slip_checker`, `/ekf_filter_node`, `/rtabmap`
 and `/slam_rviz`, plus Rover/bridge nodes. Map initialization needs valid
 images, depth, calibration, odometry and TF. A map may not grow while stationary.
 No marker observation or obstacle bridge is required for this baseline.
+
+### Manual recovery
+
+An ordinary pause and resume requires no restart. If simulation time jumps
+back or the world resets, the operator starts a new session. No process
+automatically respawns Rover, restarts SLAM or deletes a database.
+
+1. Stop teleoperation and any navigation commands. Stop your SLAM launch
+   with Ctrl+C in Terminal B. Wait for RTAB-Map to finish saving.
+2. After a full Gazebo reset, stop Terminal A with Ctrl+C and rerun its
+   command. Restart any other modules you launched that keep old state.
+   For a SLAM-only restart with an intact simulation, keep Terminal A running.
+3. Verify advancing stamps on all inputs using the first block below. If a
+   stream is missing, fix Rover or its bridges before restarting SLAM.
+4. Rerun Terminal B with a new database path. Preserve the previous file.
+5. Check fresh EKF and mapping messages and the two TF edges. Keep the
+   rover parked if position drifts or the camera does not follow the rover.
+
+```bash
+timeout 6 ros2 topic echo /clock --field clock --once
+for topic in /odom /imu/data /camera/image_raw /camera/depth/image_raw /camera/camera_info; do
+  echo "$topic"
+  timeout 6 ros2 topic echo "$topic" --field header --once
+done
+```
+
+After restarting SLAM, check both outputs.
+
+```bash
+timeout 6 ros2 topic echo /odometry/filtered --field header --once
+timeout 10 ros2 topic echo /info --field header --once
+```
+
+Repeat the input checks to compare stamps. An isolated `/reset` service
+call only targets the EKF. It cannot restore a removed Gazebo entity or
+establish that camera data belongs to the current rover.
 
 **Terminal C: teleoperation.** Start with linear speed 0.1 m/s and angular
 speed 0.2 rad/s using the GUI sliders. Buttons continue motion until STOP/Space.

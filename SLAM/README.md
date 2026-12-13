@@ -14,6 +14,11 @@ Current launch inventory, staged review and Docker evidence:
 
 ## What runs here
 
+**MarsRover1 reset is manual.** After a full Gazebo reset, stop the old
+SLAM session and relaunch the simulation and SLAM with a fresh database.
+See [manual recovery](info.md#manual-recovery). A live map alone cannot
+confirm that the rover or its sensors survived a reset.
+
 ```text
 one wheel source -> optional encoder converter -> slip covariance filter
                                                    |              IMU

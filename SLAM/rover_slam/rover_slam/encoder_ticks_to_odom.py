@@ -119,7 +119,7 @@ class EncoderTicksToOdomNode(Node):
         super().__init__('encoder_ticks_to_odom')
         from rover_slam.wheel_odometry import WheelOdometry
         from diagnostic_msgs.msg import DiagnosticArray
-        defaults = {'ticks_per_revolution':1024, 'wheel_radius':0.06, 'track_width':0.49,
+        defaults = {'ticks_per_revolution':1024, 'wheel_radius':0.128, 'track_width':0.71044,
             'single_wheel_slip_threshold':0.15, 'publish_tf':False, 'input_mode':'joint_states',
             'input_timeout_sec':0.5, 'max_wheel_speed_mps':2.0, 'odom_frame_id':'odom',
             'base_frame_id':'base_link', 'wheel_names':['left_front','right_front','left_rear','right_rear']}
