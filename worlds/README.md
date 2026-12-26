@@ -22,11 +22,7 @@ worlds/
 │   └── aruco/                  # ArUco marker board models (aruco_1 to aruco_15)
 │
 ├── launch/                     # ROS 2 launch scripts
-│   ├── launch_map.launch.py    # Master parameterized launcher for any world with Gazebo bridge
-│   ├── final_world_R_A.launch.py # Shortcut launch script for final_world_R&A.world
-│   ├── marsyard.launch.py      # Shortcut launch script for base marsyard.world
-│   ├── world_Rotated.launch.py # Shortcut for rotated world
-│   └── world_Rotated_Aruco.launch.py
+│   └── launch_map.launch.py    # Generic Gazebo world and clock bridge
 │
 ├── data/                       # Precomputed map datasets & visualizations
 │   ├── heightmap.npz           # Metric elevation grid (Z-heights, coordinates, resolution)
@@ -77,20 +73,11 @@ source install/setup.bash
 
 ## 3. How to Launch Simulation Worlds
 
-### Option A: Launch `final_world_R&A.world` (Recommended)
-Launch the primary simulation world with Mars Yard terrain, rock obstacles, and ArUco markers:
-```bash
-ros2 launch worlds final_world_R_A.launch.py
-```
+Use [the combined launcher](../scripts/launch_world_and_rover.sh) for Mars Yard and the rover.
+For a world alone, run the generic ROS launch file inside the sourced container.
 
-### Option B: Parameterized Launch (Any World)
-Launch any custom or generated `.world` file in the `worlds/` directory:
 ```bash
 ros2 launch worlds launch_map.launch.py 'world:=final_world_R&A.world'
-```
-Or for base Mars Yard:
-```bash
-ros2 launch worlds launch_map.launch.py world:=marsyard.world
 ```
 
 ---

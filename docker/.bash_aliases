@@ -14,7 +14,7 @@ help() {
   echo -e "  \033[1;32msros\033[0m          : Source ROS 2 Jazzy & Workspace overlay"
   echo -e "  \033[1;32msb\033[0m / \033[1;32msrc\033[0m      : Reload shell environment (source ~/.bashrc)"
   echo -e "  \033[1;32medital\033[0m        : Open ~/.bash_aliases to view or add shortcuts"
-  echo -e "  \033[1;32msim\033[0m           : Launch Rover, Mars Yard World & Teleop GUI"
+  echo -e "  \033[1;32msim\033[0m           : Launch Mars Yard and rover for SLAM"
   echo -e "  \033[1;32mrviz\033[0m          : Launch RViz2 (preconfigured rover visualization)"
   echo -e "  \033[1;32mteleop\033[0m        : Launch keyboard teleoperation node"
   echo -e "\033[1;36m======================================================================\033[0m\n"
@@ -51,6 +51,6 @@ bldclean() {
 alias sros='source /opt/ros/jazzy/setup.bash && if [ -f /root/ros_build/install/setup.bash ]; then source /root/ros_build/install/setup.bash; elif [ -f /workspace/install/setup.bash ]; then source /workspace/install/setup.bash; fi && echo "✅ ROS 2 Jazzy and Workspace sourced!"'
 
 # Quick Launch Shortcuts
-alias sim='bash /workspace/testing/LunchWorld\&Rover.sh'
+alias sim='bash /workspace/scripts/launch_world_and_rover.sh'
 alias rviz='ros2 launch my_robot_description rviz_only.launch.py'
 alias teleop='ros2 run teleop_twist_keyboard teleop_twist_keyboard'

@@ -1,86 +1,30 @@
-# Scripts Directory (`scripts/`)
+# Rover launchers
 
-Interactive launchers and wrappers for running Docker, Gazebo worlds, the `MarsRover1` model, the PySide6 Control Station GUI (`GUI/control_station.py`), and the Autonomous-27 subsystems.
+Run host commands from Autonmous_Ws. Use one development container and one owner per module.
 
----
+1. On the host run `bash scripts/run_docker.sh`.
+2. Inside the container run `cd /workspace`, then `bld` and `sros` to build and source the overlay.
+3. Start the GUI with `bash scripts/launch_new_gui.sh --rover` or run a launcher below.
+4. For another terminal run `bash scripts/enter_docker.sh` on the host and `sros` inside it.
 
-## Available Scripts
+## Inside Docker
 
-| Script | Responsibility | Common Flags / Modes |
-| :--- | :--- | :--- |
-| [`launch_system.sh`](launch_system.sh) | **Master Control Dashboard** | Interactive menu for Simulation, SLAM, Perception, Nav2, Full Stack, New GUI, and test profiles |
-| [`run_docker.sh`](run_docker.sh) | **Start Dev/Operator Docker** | Starts `autonomous27:gui` dev/operator container (`GUI/` mounted at `/gui`, `ROS_DOMAIN_ID` forwarded) |
-| [`enter_docker.sh`](enter_docker.sh) | **Enter Dev/Operator Docker** | Opens extra bash terminal inside running `autonomous27_container` |
-| [`run_gui_docker.sh`](run_gui_docker.sh) | **One-Shot Sim + GUI Docker** | `--choose-world`, `--world <name>`, `--profile full-sim\|gazebo-teleop` (delegates to `Control/scripts/run_gui_docker.sh`) |
-| [`enter_gui_docker.sh`](enter_gui_docker.sh) | **Enter One-Shot GUI Docker** | Opens interactive bash inside `autonomous27:gui` with ROS 2 Jazzy + `/tmp/gui_ws` sourced |
-| [`launch_world.sh`](launch_world.sh) | **World Selector & Launcher** | `--list`, `--world <name\|idx>`, `--with-rover`, `--with-gui` (delegates to `worlds/launch_world.sh`) |
-| [`spawn_rover.sh`](spawn_rover.sh) | **Spawn `MarsRover1`** | `--world <name\|idx>`, `--mode prod\|test` — spawns rover + ROS-Gazebo bridges into a running world |
-| [`launch_sim.sh`](launch_sim.sh) | **Simulation & GUI Bringup** | Interactive menu + world picker: Production Sim, Production Sim + New GUI, Standalone Teleop + New GUI, World Only, New GUI Only |
-| [`launch_new_gui.sh`](launch_new_gui.sh) | **New Control Station GUI** | Resolves `GUI/control_station.py` + Python (`PySide6`/`rclpy`); forwards `--rover`, `--gazebo-teleop`, `--profile`, `--world`, `--auto-connect` |
-| [`launch_slam.sh`](launch_slam.sh) | **SLAM & State Estimation** | `--mode prod\|test`, `--node full\|ekf\|rtabmap\|slip\|ticks\|rviz` |
-| [`launch_perception.sh`](launch_perception.sh) | **Perception & ArUco** | `--mode prod\|test`, `--node terrain\|marker\|action` |
-| [`launch_planning.sh`](launch_planning.sh) | **Path Planning & Nav2** | `--mode prod\|test`, `--node bridge\|planner\|controller` |
-| [`generate_all_diagrams.py`](generate_all_diagrams.py) | **Architecture Diagrams** | Regenerates documentation diagrams in `General_Docs/` |
+| Command | Purpose |
+|---|---|
+| `bash scripts/launch_world_and_rover.sh` | Mars Yard and MarsRover1 with TF left to SLAM. No world prompt. |
+| `bash scripts/launch_world_and_rover.sh --mode test` | Empty sensor world with standalone GUI and manual guard. Run alone. |
+| `bash scripts/launch_world_and_rover.sh --mode validate` | Empty sensor world with standalone TF. Supports `--steering independent`. |
+| `bash scripts/launch_slam.sh --mode prod --use-sim-time true` | SLAM against live Gazebo sensors. |
+| `bash scripts/launch_perception.sh --mode prod --use-sim-time true` | Perception against Gazebo images. |
+| `bash scripts/launch_planning.sh --mode prod --use-sim-time true` | Navigation once map, transforms, odometry and obstacle data are ready. |
+| `bash scripts/launch_system.sh full` | Separate integrated validation session in the empty fixture. See [profiles](../testing/validation_bringup/README.md). |
 
----
+The combined launcher replaces launch_sim, separate world and spawn wrappers, and the testing launcher. Stop sessions with Ctrl+C. Avoid starting the same module from both the GUI and terminal. Until arbitration is implemented, never run the manual guard alongside Nav2 in the same domain.
 
-## Quick Usage Examples
+## Deployment requirements
 
-### 1. Run & Enter Docker (Dev / Simulation / Jetson Field Mode)
+Simulation uses Gazebo time and simulated sensors. A module's `prod` flag selects its live pipeline and does not deploy hardware. The validation profiles are independent of the proposed supervisor.
 
-**Option A — Interactive Dev/Operator Container (`autonomous27:gui`, recommended):**
-Mounts `Autonmous_Ws` at `/workspace` and host `GUI/` at `/gui` with both ROS 2 Jazzy and PySide6/VTK:
+First physical deployment follows [FastDeploy](../Control/docs/FastDeploy.md). The Jetson needs wall time, hardware drivers, USB CDC Agents and one manual command authority. Exclude Gazebo and Nav2. Connect the laptop GUI to the Jetson on the same ROS domain. There is no production launcher yet.
 
-```bash
-# Start container (auto-builds autonomous27:jazzy + autonomous27:gui if missing)
-bash scripts/run_docker.sh
-
-# Open extra terminals inside the same container:
-bash scripts/enter_docker.sh
-```
-
-To connect the laptop GUI to a **real Jetson Orin Nano** on the same Wi-Fi/LAN (no Gazebo started on laptop):
-
-```bash
-ROS_DOMAIN_ID=42 bash scripts/run_docker.sh
-# Inside the container:
-bash scripts/launch_new_gui.sh --rover --profile hardware
-```
-
-**Option B — One-Shot Gazebo + MarsRover1 + GUI Container:**
-
-```bash
-# Pick world interactively (Full System profile)
-bash scripts/run_gui_docker.sh --choose-world --profile full-sim
-
-# Or launch a specific world directly
-bash scripts/run_gui_docker.sh --world "final_world_R&A.world"
-
-# Open another terminal inside that running container:
-bash scripts/enter_gui_docker.sh
-```
-
-> Note: Running `GUI/RUN_GUI.sh` directly on Ubuntu 22.04 works for offline preview, ROV serial, and STL viewing, but cannot connect to ROS 2 Jazzy unless `rclpy` is installed natively (Ubuntu 24.04) or run via `scripts/run_docker.sh`.
-
----
-
-### 2. Launch a World & Spawn `MarsRover1` Separately (Inside Docker / ROS 2 Jazzy)
-
-```bash
-# Terminal 1: Choose and start a Gazebo world
-bash scripts/launch_world.sh
-
-# Terminal 2: Spawn MarsRover1 into that running world
-bash scripts/spawn_rover.sh --mode prod
-
-# Terminal 3: Start the new Control Station GUI
-bash scripts/launch_new_gui.sh --rover --auto-connect
-```
-
-> Tip: `bash scripts/launch_world.sh --with-gui` launches the chosen world, `MarsRover1`, `teleop_guard.py`, and the new GUI in one command.
-
----
-
-### 3. Supervised testing
-
-See [the five profiles](../testing/validation_bringup/README.md). Use `scripts/launch_system.sh full --headless` for a simulated session without windows. When starting SLAM separately under Gazebo, pass `--use-sim-time true`.
+Later [supervised operation](../Supervisor/doc/README.md) adds runtime mode selection and lifecycle control. See the [GUI guide](../../../GUI/README.md).

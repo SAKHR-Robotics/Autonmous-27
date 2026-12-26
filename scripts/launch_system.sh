@@ -6,24 +6,24 @@ root="$(dirname "$here")"
 
 usage() {
     cat <<'HELP'
-Usage: scripts/launch_system.sh PROFILE [--headless] [--world FILE] [--dry-run]
+Usage: scripts/launch_system.sh PROFILE [--headless] [--dry-run]
   rover       Gazebo + rover + standalone transforms
   slam        Synthetic wheels and IMU + local EKF
   perception  Synthetic RGB-D + terrain and marker pipelines
   planning    Mock map, rover and obstacles + real Nav2
   full        Gazebo + EKF + RTAB-Map + perception + Nav2
-RViz opens unless --headless is set. Only rover/full accept --world.
+RViz opens unless --headless is set.
 Use an unused ROS_DOMAIN_ID. Stop the session with Ctrl+C.
 HELP
 }
 
 if (($# == 0)); then
     usage
-    echo '1 Simulation menu   2 SLAM menu    3 Perception menu   4 Planning menu'
+    echo '1 Mars Yard rover   2 SLAM menu    3 Perception menu   4 Planning menu'
     echo '5 Full simulation   6 Control GUI  7 Test profiles     8 Exit'
     read -rp 'Select [1-8] or enter a profile name: ' choice
     case "$choice" in
-        1) exec "$here/launch_sim.sh" ;;
+        1) exec "$here/launch_world_and_rover.sh" ;;
         2) exec "$here/launch_slam.sh" ;;
         3) exec "$here/launch_perception.sh" ;;
         4) exec "$here/launch_planning.sh" ;;
@@ -44,20 +44,14 @@ esac
 
 gui=true
 dry_run=false
-world=empty_with_sensors.sdf
 while (($#)); do
     case "$1" in
-        --world)
-            if [[ "$profile" != rover && "$profile" != full ]] || [[ -z "$2" || "$2" == -* ]]; then
-                echo 'Expected --world FILE for rover or full.' >&2; exit 2
-            fi
-            world="$2"; shift 2 ;;
         --headless) gui=false; shift ;;
         --dry-run) dry_run=true; shift ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done
-cmd=(ros2 launch "$root/testing/validation_bringup/session.launch.py" "profile:=$profile" "gui:=$gui" "world:=$world")
+cmd=(ros2 launch "$root/testing/validation_bringup/session.launch.py" "profile:=$profile" "gui:=$gui" world:=empty_with_sensors.sdf)
 if $dry_run; then
     printf '%q ' "${cmd[@]}"; printf '\n'; exit 0
 fi

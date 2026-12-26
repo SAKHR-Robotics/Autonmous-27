@@ -410,7 +410,7 @@ git push -u origin perception/task-3a-aruco-node
 #### 🧪 Verification & Testing Guide
 ```bash
 # Step 1: Launch Gazebo world with ArUco marker
-ros2 launch worlds world_Rotated_Aruco.launch.py &
+ros2 launch worlds launch_map.launch.py world:=world_Rotated_Aruco.world &
 
 # Step 2: Run Node
 ros2 run terrain_geometry aruco_detector_node

@@ -1,19 +1,5 @@
-# Operator launchers / scripts
+# Operator entry points
 
-Source utilities and entry points support operation outside the core algorithm.
+[Launcher guide](README.md) · [Supervisor design](../Supervisor/doc/README.md)
 
-launch_system.sh selects a single supervised profile. ROS launch owns child processes. The full profile waits for the clock, map, filtered odometry, boxes and a connected map to base_link transform before starting Nav2.
-
-## Contents
-
-[README.md](README.md) · [enter_docker.sh](enter_docker.sh) · [enter_gui_docker.sh](enter_gui_docker.sh) · [generate_all_diagrams.py](generate_all_diagrams.py) · [launch_new_gui.sh](launch_new_gui.sh) · [launch_perception.sh](launch_perception.sh) · [launch_planning.sh](launch_planning.sh) · [launch_sim.sh](launch_sim.sh) · [launch_slam.sh](launch_slam.sh) · [launch_system.sh](launch_system.sh) · [launch_world.sh](launch_world.sh) · [run_docker.sh](run_docker.sh) · [run_gui_docker.sh](run_gui_docker.sh) · [spawn_rover.sh](spawn_rover.sh)
-
-## Integration limits
-
-The gate observes initial messages only. It cannot detect subsequent loss or establish localization accuracy. Each full run creates a separate database under ~/.ros.
-
-## Review step
-
-Run --dry-run first, inspect the selected world and domain, then stop with Ctrl+C. Check disk space between long mapping sessions.
-
-[System architecture](../ARCHITECTURE.md)
+The host starts or enters one Docker container. The operator runs the GUI or individual module scripts inside it. The combined Gazebo launcher delegates process ownership to ROS launch. The separate validation profiles check initial inputs before starting navigation. They do not continuously monitor readiness.

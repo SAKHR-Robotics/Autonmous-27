@@ -1,0 +1,138 @@
+# Rover supervisor specification
+
+**Proposed integrated system.** First manual deployment can proceed independently under [FastDeploy](../../Control/docs/FastDeploy.md). The supervisor becomes necessary when manual and autonomous driving must share a running system. This document defines the later design. It does not change the embedded team's first-drive contract.
+
+## Ownership and deployment boundary
+
+ROS launch starts processes. One Jetson supervisor decides who can move the rover and when navigation is active. Control translates approved motion for the configured backend. The GUI requests changes and displays acknowledged state. Embedded watchdogs and the independent physical stop remain effective without ROS.
+
+```mermaid
+flowchart LR
+    GUI -->|/cmd_vel_manual| S[Supervisor]
+    GUI -->|mode, arm, stop, heartbeat| S
+    S -->|/control/state| GUI
+    S -->|lifecycle and goals| Nav2
+    Nav2 --> Guard[Navigation guard]
+    Guard -->|/cmd_vel_auto| S
+    S -->|/cmd_vel| B{Launch profile}
+    B -->|sim| Gazebo
+    B -->|hardware| C[Drive controller]
+    C --> Agent[USB micro-ROS Agent]
+    Agent --> HV[Drive Black Pill]
+    HV -->|USART1| A[Controller 1]
+    HV -->|USART2| D[Controller 2]
+```
+
+Select the environment at startup. Simulation uses Gazebo time, simulated sensors and no motor USB access. Preview also computes wheel targets on an isolated preview topic. Hardware uses wall time, real measurements and dedicated USB CDC Agents. STM #1 handles drive, STM #2 steering and STM #3 sensors. Steering and drill control are outside the first drive.
+
+**Open interface conflicts.** FastDeploy uses a manual guard, body Twist plus separate enable, mixing on STM #1 and direct joint/status feedback. The integrated proposal uses supervisor arbitration, wheel targets computed on the Jetson with enable in the command, and a feedback adapter. Decide the firmware contract before implementing a second path. Never run both authorities on the same drive output.
+
+## Responsibilities by delivery stage
+
+| ID | Responsibility | Required behavior |
+|---|---|---|
+| 01 | Mode management | Report confirmed state and reject invalid transitions. |
+| 02 | Command ownership | Forward only the active source. Ignore inactive input even if newer. |
+| 03 | Handover | Block motion, clear old input and require fresh commands after switching. |
+| 04 | Arming | Start disarmed and require explicit authorization after recovery. |
+| 05 | Emergency stop | Latch from any state. Reset returns to disarmed. |
+| 06 | Command watchdog | Reject stale, nonfinite and unsupported movement. Never fall back to the other source. |
+| 07 | Operator link | Monitor GUI heartbeat and acknowledge mode requests. |
+| 08 | Environment | Report the fixed backend and reject runtime backend changes. |
+| 09 | Node lifecycle | Start, pause and resume the Nav2 group through its existing lifecycle manager. |
+| 10 | Readiness | Verify required inputs continuously and report missing dependencies. |
+| 11 | Navigation | Own goal acceptance, progress, completion and cancellation. |
+| 12 | Localization | Monitor filtered odometry, map availability and map-to-base transforms. |
+| 13 | Perception | Require current obstacle data for autonomous operation. |
+| 14 | Fault handling | Block affected modes, record reasons and require recovery acknowledgement. |
+| 15 | Hardware health | Monitor drive feedback, controller faults and both UART links. |
+| 16 | Communication | Detect Agent, USB and operator loss independently. |
+| 17 | Motion limits | Enforce commissioned velocity and yaw limits before forwarding. |
+| 18 | Shutdown | Inhibit motion before cancelling goals and stopping managed nodes. |
+| 19 | Power | Later enforce battery limits using validated telemetry. |
+| 20 | Missions | Later sequence waypoints using action results. |
+| 21 | Payloads | Later coordinate independent arm, steering, science and drill permissions. |
+| 22 | Resources | Later track CPU, GPU and memory pressure and shed optional workloads. |
+| 23 | Recovery | Later supervise bounded restarts without automatic rearming. |
+| 24 | Events | Log transitions, faults and rejected requests from the first supervisor release. |
+| 25 | Competition | Later support approved mission-specific link policies. |
+
+Implement 01–08 and 24 together for simulation, 09–14 for navigation integration and 15–18 before supervised hardware. Defer the rest.
+
+## State transitions and lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> INITIALIZING
+    INITIALIZING --> DISARMED : core ready
+    DISARMED --> MANUAL : selected, neutral and armed
+    DISARMED --> PREPARING_AUTO : auto requested
+    PREPARING_AUTO --> AUTONOMOUS : ready, armed and goal accepted
+    PREPARING_AUTO --> DISARMED : cancelled or timed out
+    AUTONOMOUS --> STOPPING : takeover or goal ended
+    MANUAL --> STOPPING : disarm or mode change
+    STOPPING --> DISARMED : stationary and handover complete
+    FAULT --> DISARMED : healthy and acknowledged
+    ESTOP --> DISARMED : stop cleared and reset
+```
+
+From every state, emergency stop overrides faults and critical faults override movement. All states except armed MANUAL and AUTONOMOUS inhibit motion. A missing stop confirmation keeps movement inhibited.
+
+| Group | Integrated manual | Autonomous |
+|---|---|---|
+| Supervisor, drive feedback, operator monitoring | Active | Active |
+| Localization, mapping, obstacle perception | Keep warm if installed | Required |
+| Planner, controller, behavior server, smoother, BT navigator | Inactive | Active |
+| GUI direction buttons | Enabled when armed | Disabled |
+| Emergency stop and disarm | Available | Available |
+
+Start Nav2 with autostart disabled. Use STARTUP on first activation, PAUSE on exit and RESUME on subsequent activation. Keep a saved-map server separate if needed during manual driving. The standalone navigation guard is outside lifecycle management. Remap its output to /cmd_vel_auto and gate it independently.
+
+```mermaid
+sequenceDiagram
+    participant G as GUI
+    participant S as Supervisor
+    participant N as Nav2
+    participant D as Drive
+    S->>D: Inhibit at startup
+    G->>S: Select manual, neutral, arm
+    S->>D: Forward fresh manual input
+    G->>S: Request autonomy
+    S->>D: Stop and confirm stationary
+    S->>N: Activate after input checks
+    G->>S: Arm and start a new goal
+    S->>N: Submit goal
+    S->>D: Forward guarded autonomous input
+    G->>S: Manual takeover
+    S->>D: Block immediately and command stop
+    S->>N: Cancel goal and pause
+    S->>G: Disarmed after stop and cancellation confirmed
+    G->>S: Emergency stop from any state
+    S->>D: Inhibit and latch
+```
+
+## Proposed ROS 2 interfaces and fault behavior
+
+| Interface | Contract |
+|---|---|
+| /cmd_vel_manual, /cmd_vel_auto | geometry_msgs/Twist, forward m/s and yaw rad/s. Keep latest only, volatile. |
+| /cmd_vel | Sole integrated publisher is the supervisor. Publish zero on expired input. |
+| /control/set_mode, /control/arm | Mode request with accepted flag and reason, and SetBool for arm/disarm. |
+| /control/estop, /control/reset_estop | Trigger services. Reset requires the stop condition to clear. |
+| /control/heartbeat | GUI heartbeat at 10 Hz independent of movement. |
+| /control/state | Reliable status at 10 Hz with environment, mode, source, armed, readiness and blocking reason. |
+| /drive/command, /drive/feedback | Later wheel-based option only. Sequence, enable, stop and four signed RPM targets at 50 Hz. Measured RPM, acknowledged sequence, controller health and faults at 20 Hz. |
+| /drive/preview_command | Preview only. No Agent or physical output. |
+
+Use a steady clock for watchdogs, including paused simulation. Proposed initial limits are 300 ms without a fresh movement command, 500 ms without GUI heartbeat and 200 ms without an embedded drive refresh. Validate actual stop timing on hardware. Never refresh an expired nonzero target.
+
+- On GUI loss stop, cancel the mission and require rearming. Losing an unused gamepad during autonomy does not transfer control.
+- On Nav2, localization or perception loss during autonomy stop and cancel. Require fresh readiness before a new mission.
+- On drive feedback, USB or either controller loss inhibit both sides. Local expiry must work if the supervisor dies.
+- On emergency stop inhibit first, then cancel navigation. Reconnect and reset never resume a previous goal.
+
+## Acceptance scenarios
+
+Check simultaneous publishers, stale commands, held controls during takeover and failed cancellation. Confirm a paused simulator cannot preserve motion authorization. Check missing transforms, controller disconnects, GUI loss, restart while armed and independent stop operation. Verify no hardware messages in simulation. Record observed timing before approving hardware use.
+
+[Launchers](../../scripts/README.md) · [Operator GUI](../../../../GUI/README.md)

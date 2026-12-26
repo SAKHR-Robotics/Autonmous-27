@@ -38,7 +38,7 @@ Execute each of the following commands in **separate terminal windows** (making 
 ### Step A: Launch the Simulation World
 Launch the Mars Yard world with obstacles (rocks scaled up to 2.5x):
 ```bash
-ros2 launch worlds world1.launch.py
+ros2 launch worlds launch_map.launch.py world:=world1.world
 ```
 *   **Verification:** You should see Gazebo Sim open showing the red Martian terrain with several medium/large rocks spawned at varying coordinates.
 *   **How to Kill:** Press `Ctrl + C` in the terminal window. If Gazebo remains open or frozen in the background, run:
@@ -59,7 +59,7 @@ ros2 launch my_robot_description spawn_rover.launch.py
     ```
 
 > [!NOTE]
-> * **Independent Spawning:** `spawn_rover.launch.py` only spawns the robot and establishes topic bridges; it expects Gazebo to be running first (via `world1.launch.py`).
+> * **Independent Spawning:** `spawn_rover.launch.py` only spawns the robot and establishes topic bridges; it expects Gazebo to be running first (via `launch_map.launch.py world:=world1.world`).
 > * **Combined Spawning:** If you want a single command that launches BOTH the world and the rover together, run `ros2 launch my_robot_description gazebo.launch.py world:=world1.world`.
 
 ### Step C: Launch the Terrain Geometry Module (with Debug Topics)

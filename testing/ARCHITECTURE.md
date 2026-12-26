@@ -4,7 +4,7 @@ Mocks supply dependencies. Production nodes process inputs and observers record 
 
 ## Contents
 
-[LunchWorld&Rover](LunchWorld%26Rover) · [LunchWorld&Rover.sh](LunchWorld%26Rover.sh) · [README.md](README.md) · [TESTING_PLAN.md](TESTING_PLAN.md) · [benchmarking](benchmarking) · [launch_world_and_rover.sh](launch_world_and_rover.sh) · [map_vs_odom_tf_explained.md](map_vs_odom_tf_explained.md) · [mocks](mocks) · [validation_bringup](validation_bringup)
+[README.md](README.md) · [TESTING_PLAN.md](TESTING_PLAN.md) · [benchmarking](benchmarking) · [launch_world_and_rover.sh](../scripts/launch_world_and_rover.sh) · [map_vs_odom_tf_explained.md](map_vs_odom_tf_explained.md) · [mocks](mocks) · [validation_bringup](validation_bringup)
 
 ## Integration limits
 

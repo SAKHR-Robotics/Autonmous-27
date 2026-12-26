@@ -4,7 +4,7 @@ Gazebo resolves the selected world, terrain, marker boards and rocks. Camera ray
 
 ## Contents
 
-[CMakeLists.txt](CMakeLists.txt) · [README.md](README.md) · [data](data) · [docs](docs) · [launch](launch) · [launch_world.sh](launch_world.sh) · [maps_tools](maps_tools) · [models](models) · [package.xml](package.xml) · [worlds](worlds)
+[CMakeLists.txt](CMakeLists.txt) · [README.md](README.md) · [data](data) · [docs](docs) · [launch](launch) · [maps_tools](maps_tools) · [models](models) · [package.xml](package.xml) · [worlds](worlds)
 
 ## Integration limits
 

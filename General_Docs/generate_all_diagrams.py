@@ -1116,7 +1116,7 @@ ALL_DIAGRAMS = [
 ]
 
 def main():
-    base_docs = os.path.abspath("e:/SHAKR/Autonmous-27/General_Docs")
+    base_docs = os.path.dirname(os.path.abspath(__file__))
     
     print(f"Generating {len(ALL_DIAGRAMS)} architecture diagrams across General_Docs folders...")
     start_time = time.time()

@@ -84,14 +84,13 @@ and/or plant kinematics so you can evaluate real outputs end-to-end:
 | **PathPlanner + Controller** | `erc_path_planner` (Smac, MPPI, smoother, C++ bridge) | `ros2 launch pathplanner_mock_tools mocked_planner.launch.py use_rviz:=true`<br>`ros2 run global_path_benchmarking scenario_benchmark_runner --output-dir /validation/pp` | Plan validity, `0.90 × 0.70 m` swept clearance, `NavigateToPose` / `NavigateThroughPoses`, dynamic replanning, cancellation & stale-input stopping (`PP10`/`PP11` gates) |
 | **Perception** | `terrain_geometry`, `marker_detection` | `ros2 launch perception_test_tools test_stack.launch.py pipeline:=all scenario:=clear_aruco_nav` | Real terrain boxes/costmap (`ground_z_offset` configurable), non-ambiguous tilted ArUco 6-DoF pose, dropout/missing-depth/invalid-cloud degradation |
 | **SLAM (Local EKF)** | `rover_slam` (encoder, slip filter, EKF) | `ros2 launch slam_test_tools local_mocked.launch.py`<br>`ros2 run slam_test_tools local_estimator_probe --output /validation/local-run.json` | 4-wheel odometry, slip diagnostics, IMU/wheel dropout & recovery, rotated mount / gravity sign, tick vs joint input modes |
-| **SLAM (Global RTAB-Map)** | `rover_slam` (`ekf` + `rtabmap`) | `./testing/launch_world_and_rover.sh` + `ros2 launch slam_test_tools test_slam_standalone.launch.py` | Requires Gazebo (`final_world_R&A.world`) or `rosbag2` for coherent moving RGB-D imagery (no Python 3D RGB-D renderer) |
+| **SLAM (Global RTAB-Map)** | `rover_slam` (`ekf` + `rtabmap`) | `./scripts/launch_world_and_rover.sh` + `ros2 launch slam_test_tools test_slam_standalone.launch.py` | Requires Gazebo (`final_world_R&A.world`) or `rosbag2` for coherent moving RGB-D imagery (no Python 3D RGB-D renderer) |
 
 Original ROS package names and launch defaults are preserved. Mock implementations
 were extracted into `pathplanner_mock_tools` and `slam_mock_tools`; old Python
 imports and executable names delegate to those packages. Rebuild in a separate
 build/install directory after changes; an old symlink overlay can still point
-to deleted source paths. `launch_world_and_rover.sh` now uses scoped process-group
-cleanup instead of global `pkill`; historical `reports/` remain archived and new
+to deleted source paths. `launch_world_and_rover.sh` now hands process ownership to ROS launch. Historical `reports/` remain archived and new
 runs require an external `--output-dir`.
 
 ## Open issues and implementation status
@@ -104,7 +103,7 @@ and awaiting clean Jazzy Docker build/runtime verification:
 | T01 | `benchmarking/pathplanning/package.xml` | **Implemented (static):** Added `launch`, `launch_ros`, `ament_index_python`, and `python3-matplotlib`; documented optional `python3-reportlab`. Clean `rosdep`/colcon verification in Jazzy pending. |
 | T02 | `live_test.launch.py` / `mocked_planner.launch.py` target handling | **Implemented (static):** `live_test.launch.py` forwards all documented args; `mocked_planner.launch.py` fails explicitly if target launch file is missing. Runtime check pending. |
 | T03 | Duplicate costmap bridge risk in `live_test.launch.py` | **Implemented (static):** Compatibility wrapper delegates solely to `mocked_planner.launch.py` (`use_costmap_bridge` forwarded once to `erc_path_planner`). |
-| T04 | Global `pkill -9` in `testing_node.py` / `launch_world_and_rover.sh` | **Implemented (static):** `--clean` remains rejected in `testing_node.py` and `benchmark.launch.py`; `launch_world_and_rover.sh` uses `setsid` + process-group `cleanup()` without global `pkill`. |
+| T04 | Global `pkill -9` in `testing_node.py` / `launch_world_and_rover.sh` | **Implemented (static):** `--clean` remains rejected in `testing_node.py` and `benchmark.launch.py`; `launch_world_and_rover.sh` executes ROS launch without global `pkill`. |
 | T05 | Standalone SLAM sensors & nominal local-EKF adapter | **Extended (static):** `rover_sensor_adapter` now supports slip scaling, rotated IMU mounts, gravity sign, and `joint_states` / `ticks_array` / `individual_ticks`; global SLAM evaluator remains Phase 3. |
 | T06 | Standalone synthetic map/TF launch ownership | **Resolved:** Lives in `pathplanner_mock_tools/launch/test_planner_standalone.launch.py` with `launch_bridge` arg; production has zero test dependencies. |
 | T07 | CWD-relative `maps/` and `reports/` generation | **Implemented (static):** `scenario_benchmark_runner` resolves installed shares via `ament_index_python` and requires `--output-dir` outside source; `scene_assets.py` accepts `output_dir`. |

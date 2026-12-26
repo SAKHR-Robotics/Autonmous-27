@@ -6,7 +6,7 @@ Gazebo resolves the selected world, terrain, marker boards and rocks. Camera ray
 
 ## Contents
 
-[final_world_R_A.launch.py](final_world_R_A.launch.py) · [launch_map.launch.py](launch_map.launch.py) · [marsyard.launch.py](marsyard.launch.py) · [world1.launch.py](world1.launch.py) · [world_Rotated.launch.py](world_Rotated.launch.py) · [world_Rotated_Aruco.launch.py](world_Rotated_Aruco.launch.py)
+[launch_map.launch.py](launch_map.launch.py)
 
 ## Integration limits
 

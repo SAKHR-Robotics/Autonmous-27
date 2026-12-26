@@ -7,7 +7,7 @@ This launch file:
 2. Launches robot_state_publisher with use_sim_time=true
 3. Spawns the robot using spawn_entity (ros_gz_sim create)
 4. Configures the ROS-Gazebo parameter bridges
-(Assumes Gazebo is already running, e.g. via world1.launch.py)
+(Assumes Gazebo is already running, e.g. via launch_map.launch.py world:=world1.world)
 """
 
 import os

@@ -161,7 +161,7 @@ The following 3 tasks directly resolve the issues observed during testing:
 
 #### 🧪 Verification & Commands
 ```bash
-ros2 launch worlds world_Rotated_Aruco.launch.py &
+ros2 launch worlds launch_map.launch.py world:=world_Rotated_Aruco.world &
 ros2 launch marker_detection marker_detection.launch.py &
 ros2 topic echo /marker_poses
 ```

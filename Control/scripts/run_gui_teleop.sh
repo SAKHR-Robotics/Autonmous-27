@@ -35,31 +35,4 @@ if ! gz sim --versions >/dev/null 2>&1; then
     exit 2
 fi
 
-EXTRA_ARGS=()
-CHOOSE_WORLD=false
-for arg in "$@"; do
-    if [[ "$arg" == "--choose-world" ]]; then
-        CHOOSE_WORLD=true
-    else
-        EXTRA_ARGS+=("$arg")
-    fi
-done
-
-if [[ "$CHOOSE_WORLD" == true && -f "$WS_ROOT/worlds/launch_world.sh" ]]; then
-    mapfile -t WORLD_LIST < <(bash "$WS_ROOT/worlds/launch_world.sh" --list)
-    if [[ ${#WORLD_LIST[@]} -gt 0 ]]; then
-        echo "Select World:"
-        for i in "${!WORLD_LIST[@]}"; do
-            echo "  [$((i + 1))] ${WORLD_LIST[$i]}"
-        done
-        read -r -p "Choose world [1-${#WORLD_LIST[@]}] (default 1): " wchoice
-        wchoice="${wchoice:-1}"
-        if [[ "$wchoice" =~ ^[0-9]+$ && "$wchoice" -ge 1 && "$wchoice" -le "${#WORLD_LIST[@]}" ]]; then
-            EXTRA_ARGS+=("world:=${WORLD_LIST[$((wchoice - 1))]}")
-        else
-            EXTRA_ARGS+=("world:=${WORLD_LIST[0]}")
-        fi
-    fi
-fi
-
-exec ros2 launch "$CONTROL_DIR/launch/gui_teleop.launch.py" "${EXTRA_ARGS[@]}"
+exec ros2 launch "$CONTROL_DIR/launch/gui_teleop.launch.py" "$@"

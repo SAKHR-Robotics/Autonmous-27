@@ -21,7 +21,7 @@ container overlay, and start the empty-world baseline:
 cd /workspace
 bldpkg my_robot_description worlds
 sros
-bash scripts/launch_sim.sh --mode validate
+bash scripts/launch_world_and_rover.sh --mode validate
 ```
 
 This mode starts Gazebo, MarsRover1, sensor bridges, and standalone TF. It does
@@ -46,11 +46,11 @@ ros2 topic hz /camera/image_raw
 
 The GUI and simulator must use the same ROS domain and Gazebo partition when
 operating together. `ROVER_INSTALL_DIR=/absolute/install/path` can select a
-separate build overlay for `launch_sim.sh`; otherwise it prefers
+separate build overlay for `launch_world_and_rover.sh`; otherwise it prefers
 `/root/ros_build/install`. Host Humble build outputs are not the container build.
 
 For independent steering checks, stop the baseline launch and run
-`bash scripts/launch_sim.sh --mode validate --steering independent`. This opens
+`bash scripts/launch_world_and_rover.sh --mode validate --steering independent`. This opens
 no Control Station and enables steering-angle topics without propulsion. See
 [the rover guide](../Rover/my_robot_description/README.md) for individual commands.
 
@@ -112,11 +112,6 @@ bash scripts/run_docker.sh
 # (Or from docker/: ./run_docker.sh)
 ```
 
-For a **one-shot Gazebo + MarsRover1 + New Control Station GUI** session:
-```bash
-bash scripts/run_gui_docker.sh --choose-world --profile full-sim
-```
-
 ---
 
 ## 💻 4. What to Run INSIDE the Laptop Container
@@ -134,7 +129,7 @@ Once `run_docker.sh` starts, your terminal prompt is `root@<hostname>:/workspace
 | `sros` | **Source ROS & Workspace** | `source /opt/ros/jazzy/setup.bash && source /root/ros_build/install/setup.bash` |
 | `sb` / `src` | **Reload shell** | `source ~/.bashrc` |
 | `edital` | **Edit aliases** | `nano ~/.bash_aliases` |
-| `sim` | **Launch Rover, World & New GUI** | `bash /workspace/testing/LunchWorld\&Rover.sh` |
+| `sim` | **Launch Mars Yard and rover** | `bash /workspace/scripts/launch_world_and_rover.sh` |
 | `rviz` | **Launch RViz2** | `ros2 launch my_robot_description rviz_only.launch.py` |
 | `teleop` | **Keyboard teleop** | `ros2 run teleop_twist_keyboard teleop_twist_keyboard` |
 
@@ -144,16 +139,11 @@ bld
 sros
 ```
 
-### Step 2: Launch Simulation, World, or New GUI
-```bash
-# Interactive world selector + MarsRover1 + New Control Station GUI:
-bash scripts/launch_sim.sh
+### Step 2. Choose one entry point
 
-# Or launch world + spawn MarsRover1 + open New GUI separately:
-bash scripts/launch_world.sh
-bash scripts/spawn_rover.sh --mode prod
-bash scripts/launch_new_gui.sh --rover --auto-connect
-```
+Use `bash scripts/launch_new_gui.sh --rover` to open the GUI, or
+`bash scripts/launch_world_and_rover.sh` for Mars Yard and the rover alone.
+See the [launcher guide](../scripts/README.md) for individual modules.
 
 ---
 
@@ -161,7 +151,6 @@ bash scripts/launch_new_gui.sh --rover --auto-connect
 
 ```bash
 bash scripts/enter_docker.sh
-# (Or for the one-shot compose.gui.yaml container: bash scripts/enter_gui_docker.sh)
 ```
 
 ---

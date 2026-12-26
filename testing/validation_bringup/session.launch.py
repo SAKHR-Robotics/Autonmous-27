@@ -38,7 +38,7 @@ def session(context):
     candidates = [Path(get_package_share_directory(pkg)) / 'worlds' / world
                   for pkg in ('worlds', 'my_robot_description')]
     if not any(path.is_file() for path in candidates):
-        raise FileNotFoundError(f'Unknown world {world}. Check scripts/launch_world.sh --list')
+        raise FileNotFoundError(f'Unknown world {world}. Check the installed worlds and my_robot_description packages')
     standalone = 'true' if profile == 'rover' else 'false'
     sim = include('my_robot_description', 'gazebo', world=world, gui=gui,
                   publish_map_tf=standalone, bridge_sim_tf=standalone)

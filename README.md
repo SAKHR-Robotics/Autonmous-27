@@ -2,6 +2,8 @@
 
 [Master report](General_Docs/Autonomous_Architecture.pdf) · [Module review](ARCHITECTURE.md) · [Test sessions](testing/validation_bringup/README.md)
 
+[Launchers](scripts/README.md) · [Supervisor proposal](Supervisor/doc/README.md) · [First manual deployment](Control/docs/FastDeploy.md)
+
 ## First run
 
 From this repository use `bash scripts/run_docker.sh` to enter the Jazzy environment. In the container run

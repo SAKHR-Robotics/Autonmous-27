@@ -123,7 +123,7 @@ exception; clean shutdown remains to be checked separately. All validation
 processes exited, and the existing operator GUI/guard remained running.
 Steering remains locked, and ZED2i output compatibility remains pending.
 
-Use `bash scripts/launch_sim.sh --mode validate` inside Docker after rebuilding
+Use `bash scripts/launch_world_and_rover.sh --mode validate` inside Docker after rebuilding
 and sourcing the overlay. See `../../docker/README.md` for the full entry/build
 sequence; add `--headless` to omit the Gazebo window.
 
@@ -148,7 +148,7 @@ Inside the normal development container:
 cd /workspace
 bldpkg my_robot_description worlds
 sros
-bash scripts/launch_sim.sh --mode validate
+bash scripts/launch_world_and_rover.sh --mode validate
 ```
 
 Close this session with Ctrl+C before starting the next mode.
@@ -156,7 +156,7 @@ Close this session with Ctrl+C before starting the next mode.
 ### Step 2: check one steering motor at a time
 
 ```bash
-bash scripts/launch_sim.sh --mode validate --steering independent
+bash scripts/launch_world_and_rover.sh --mode validate --steering independent
 ```
 
 Equivalent direct launch (also supported by `spawn_rover.launch.py`):
@@ -217,7 +217,7 @@ From /workspace inside the development container, build and start standalone tel
 ```bash
 bldpkg my_robot_description worlds
 sros
-bash scripts/launch_sim.sh --mode test --world empty_with_sensors.sdf
+bash scripts/launch_world_and_rover.sh --mode test
 ```
 
 Connect ROS 2, select ROS 2 Teleop and arm. Hold W/S with A/D to steer,

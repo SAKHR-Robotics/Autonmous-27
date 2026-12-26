@@ -10,7 +10,7 @@ Start in Autonmous_Ws with a sourced ROS 2 Jazzy overlay. Use one session at a t
 | `scripts/launch_system.sh planning` | Wall time, synthetic map, rover and obstacles | map, costmaps, mock body and footprint. Path requires a goal |
 | `scripts/launch_system.sh full` | Gazebo time, EKF and RTAB-Map own TF | map, occupancy, local and global costs, bridge points |
 
-Add `--headless` to skip windows or `--dry-run` to print the invocation. Rover and full default to `empty_with_sensors.sdf`. Select Mars Yard with `--world 'final_world_R&A.world'`. Press Ctrl+C in the launching terminal to end the session.
+Add `--headless` to skip windows or `--dry-run` to print the invocation. Rover and full default to `empty_with_sensors.sdf`. Press Ctrl+C in the launching terminal to end the session.
 
 The full session creates a fresh database in ~/.ros. It waits up to 90 wall seconds for a clock sample, filtered pose, obstacle array, retained map and map-to-body transform. On timeout inspect the last missing input. Activation still requires the Nav2 lifecycle manager to report active nodes. Never run the manual guard alongside navigation.
 
