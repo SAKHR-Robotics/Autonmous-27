@@ -4,6 +4,26 @@
 
 **Start here** — Agree on the ROS 2 interfaces below with the embedded teammate. While firmware is in progress, the Jetson and GUI team can exercise the full manual control path with simulated feedback and no hardware connected.
 
+## Laptop first — no Jetson or STM32
+
+1. Confirm the proposed handoff below with the firmware teammate. In particular, settle explicit rearming after a fault.
+2. Use the [standalone STM32 mock](../../testing/mocks/control/mock_stm32.py) for both boards. Keep Gazebo, Nav2, Agents and other mock publishers off this domain.
+3. Next, add a manual launch file under `Control/launch` using the existing source-file launch pattern. There is no `rover_control` package. Keep the mock in testing and exclude it from physical launches.
+4. Connect the GUI and guard as described below. The current simulation guard only publishes `/cmd_vel` and cannot enable this mock by itself.
+5. Before hardware arrives, check wheel signs, RPM display, yaw, release, stale commands, controller failure and IMU dropout. Repeat with actual hardware before ground trials.
+
+Start only the fixture from `Autonmous_Ws` on the Humble laptop. Use the same isolated environment in each participating terminal.
+
+```bash
+source /opt/ros/humble/setup.bash
+export ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=175
+python3 testing/mocks/control/mock_stm32.py
+```
+
+The mock starts idle. Both command and true enable must refresh within 250 ms. Mock status values are 0 idle, 1 enabled and 2 controller fault. Toggle `controller_fault` or `drop_imu` with `ros2 param set /mock_stm32 controller_fault true` or the equivalent parameter name. Set back to false to clear.
+
+The fixture computes ideal wheel speeds and yaw from commands using simulation geometry. It resumes on fresh inputs and cannot validate physical feedback, independent stopping, a latched rearm policy or micro-ROS transport.
+
 ## Ownership and hardware
 
 | Owner | First deployment | Later |
