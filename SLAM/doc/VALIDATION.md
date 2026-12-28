@@ -1,5 +1,42 @@
 # Production SLAM staged review
 
+## MarsRover1 EKF and RViz update — 28 December 2026
+
+Updated production defaults after live diagnosis on `MarsRover1`
+(`final_world_R&A.world`, locked steering, all optional Rover TF bridges false):
+
+- `SLAM/rover_slam/config/ekf.yaml`: disabled IMU linear accelerations X/Y
+  (`imu0_config[12, 13]: false`) and enabled `imu0_relative: true`.
+- `SLAM/rover_slam/config/slam_visualization.rviz`: defaulted outer
+  `Covariance` displays off for `Raw wheel odometry` and `Local EKF odometry`
+  (nested `Orientation`/`Position` settings retained).
+
+### Root causes isolated live
+
+- Double-integrated IMU linear acceleration caused parked EKF runaway
+  (reproduced up to `16,788 m` in Gazebo, triggering RTAB-Map
+  `Large map size!!` refusal).
+- `base_link -> imu_link` (`-90°`) combined with Gazebo's zero-referenced IMU
+  orientation caused a `+90°` EKF startup heading offset (`+88.3°` observed
+  against native `MarsRover1` pose before `imu0_relative: true`).
+
+### Measured results
+
+| Check | Verdict and evidence |
+| --- | --- |
+| Stage 2 local mocked (`local_mocked.launch.py` + `local_estimator_probe`) | Passed contracts. `8/8` contracts true, `301` matched samples, `0.00303 m` max position error (down from `0.32660 m`), `6.41e-5 rad` max yaw error. Synthetic consistency check, not physical accuracy. |
+| Stage 4 Gazebo spot-check (native `/world/marsyard/dynamic_pose/info`) | Improved. After ~2.25 m climb + `-72.9°` turn: native truth `(2.225, -0.244) m`, `-72.9°`; EKF `(2.126, -0.069) m`, `-71.8°` (`0.201 m` XY, `+1.1°` yaw error); raw `/odom` `(2.574, 0.000) m`, `-136.5°` (`0.426 m` XY, `-63.6°` yaw error). |
+| RViz visual check (`slam_visualization.rviz`) | Passed visual inspection. `29 fps`, `Global Status: Ok`, clean flat 2D `/map` without ghost/doubled obstacles after out-and-back ~180° return. |
+
+### Remaining open items
+
+- Stage 1 `pytest` re-run after rebuilding `rover_slam`.
+- Automated multi-segment timestamp-aligned Gazebo trajectory benchmark.
+- Formal loop-closure ID verification and map-surface error measurement.
+- Automatic Gazebo reset recovery (manual restart still required).
+- Optional costmap activation/shutdown when `map` TF is absent.
+- Hardware calibration and physical RealSense driver validation.
+
 ## MarsRover1 stages 1 and 2 — 13 December 2026
 
 Based on `RoverNewModel` at `584c556`, image `autonomous27:jazzy`
