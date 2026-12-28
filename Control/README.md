@@ -1,6 +1,6 @@
 # Rover control — GUI first, then hardware
 
-Start with the existing Mars Rover GUI driving Gazebo and displaying measured feedback. Add real Jetson → CAN → STM32 control only after that simulation loop works.
+Run `bash scripts/launch_rover.sh` from Autonmous_Ws on the desktop to select Gazebo or the physical USB Black Pill. See [FastDeploy](docs/FastDeploy.md) for the bench procedure and validation checklist.
 
 The detailed architecture, interfaces, and implementation checklist are in [CONTROL_PLAN.md](CONTROL_PLAN.md). Four-wheel steering for navigation remains a later upgrade described in [steering addition.md](../../steering%20addition.md).
 
@@ -10,7 +10,7 @@ The detailed architecture, interfaces, and implementation checklist are in [CONT
 | --- | --- | --- |
 | 1 — GUI + Gazebo teleop | Driving, camera feeds, wheel RPM, IMU, pose, and stop/timeout handling | Integrated; live Docker movement/feedback/cameras/timeout verified; operator checklist remains |
 | 2 — Shared command ownership | Jetson selects manual or autonomous control; Nav2 action feedback/cancel in GUI | Planned |
-| 3 — Jetson + STM32 motor loop | Wheel-speed commands and measured feedback through CAN/micro-ROS | Planned; board models and CAN variant required |
+| 3 — Jetson + STM32 motor loop | USB micro-ROS drive, authorization and telemetry | Laptop bench path implemented, physical GUI validation and Jetson migration pending |
 | 4 — Payload controls | Drill, load cells, auxiliary outputs, and later arm interface | Planned |
 | 5 — Steering + integrated autonomy | Four steering motors, matching odometry/navigation, full rover operation | Deferred until the current skid-steer system is finished |
 
@@ -32,7 +32,7 @@ Control/
     └── control_guide.html       # Earlier skid-steer reference
 ```
 
-The GUI stays in the sibling `SHAKHR/GUI/` directory. It is not copied into this workspace. These Control scripts run from source; no new ROS package has been introduced yet. The motor-controller package and embedded firmware will be added in Phase 3.
+The GUI stays in the sibling `SHAKHR/GUI/` directory. It is not copied into this workspace. These Control scripts run from source; no new ROS package has been introduced yet. The physical GUI imports the manual drive bridge from Control/scripts.
 
 ## Phase 1: launch the existing GUI with Gazebo
 

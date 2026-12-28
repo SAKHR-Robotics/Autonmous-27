@@ -2,6 +2,10 @@
 
 **Proposed integrated system.** First manual deployment can proceed independently under [FastDeploy](../../Control/docs/FastDeploy.md). The supervisor becomes necessary when manual and autonomous driving must share a running system. This document defines the later design. It does not change the embedded team's first-drive contract.
 
+## Handoff from the laptop bench
+
+The current physical GUI owns a single [manual bridge](../../Control/scripts/blackpill_bridge.py) on its ROS worker thread. The host starts the drive Agent on demand. Keep this boundary when migrating to the Jetson. Replace local button requests with supervisor-approved requests and a monitored operator heartbeat. The bridge remains the only publisher of `/drive/arm` and `/wheel_cmd`. Confirm authorization from `/wheel_state[22]` and require deliberate rearming after faults. Move USB management to the Jetson with separate device identities and independent readiness for drive, steering and sensors. These are future changes.
+
 ## Ownership and deployment boundary
 
 ROS launch starts processes. One Jetson supervisor decides who can move the rover and when navigation is active. Control translates approved motion for the configured backend. The GUI requests changes and displays acknowledged state. Embedded watchdogs and the independent physical stop remain effective without ROS.

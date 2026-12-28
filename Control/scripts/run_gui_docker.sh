@@ -23,6 +23,16 @@ if ! docker image inspect autonomous27:gui >/dev/null 2>&1; then
     docker build -t autonomous27:gui -f "$DOCKER_DIR/Dockerfile.gui" "$DOCKER_DIR"
 fi
 
+if [[ "${1:-}" == --select ]]; then
+    # The chooser runs in the Jazzy image. Exit 42 requests the existing simulation session.
+    result=0
+    ROVER_ROS_DOMAIN_ID=0 python3 "$CONTROL_DIR/../scripts/drive_session.py" \
+        "$DOCKER_DIR/compose.gui.yaml" || result=$?
+    if [[ "$result" != 42 ]]; then exit "$result"; fi
+    export ROVER_ROS_DOMAIN_ID=174 ROVER_GUI_PROFILE=gazebo-teleop
+    shift
+fi
+
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --world|-w)

@@ -7,6 +7,10 @@ Run host commands from Autonmous_Ws. Use one development container and one owner
 3. Start the GUI with `bash scripts/launch_new_gui.sh --rover` or run a launcher below.
 4. For another terminal run `bash scripts/enter_docker.sh` on the host and `sros` inside it.
 
+## Desktop manual drive
+
+Run `bash scripts/launch_rover.sh` on the host for the [Gazebo or physical drive selector](../Control/docs/FastDeploy.md). Physical Connect manages the drive Agent. No separate development shell is required.
+
 ## Inside Docker
 
 | Command | Purpose |

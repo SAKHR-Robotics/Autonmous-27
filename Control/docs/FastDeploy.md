@@ -1,85 +1,50 @@
-# FastDeploy — SAKHR manual drive and telemetry
+# FastDeploy — laptop manual drive
 
-**First deployment goal** — Drive four wheels from the laptop GUI through the Jetson, see measured RPM for every wheel and read the BNO055 IMU. Add the two drill motors after the first controlled ground drive.
+Use the existing Jazzy GUI image with **Simulation** or **Physical rover**. Physical is a bench session for the four drive wheels. No mock, Nav2, steering, drill or supervisor runs in this path. Terminal driving was reported by the operator. GUI commissioning is still pending.
 
-**Start here** — Agree on the ROS 2 interfaces below with the embedded teammate. While firmware is in progress, the Jetson and GUI team can exercise the full manual control path with simulated feedback and no hardware connected.
+## Start a session
 
-## Laptop first — no Jetson or STM32
-
-1. Confirm the proposed handoff below with the firmware teammate. In particular, settle explicit rearming after a fault.
-2. Use the [standalone STM32 mock](../../testing/mocks/control/mock_stm32.py) for both boards. Keep Gazebo, Nav2, Agents and other mock publishers off this domain.
-3. Next, add a manual launch file under `Control/launch` using the existing source-file launch pattern. There is no `rover_control` package. Keep the mock in testing and exclude it from physical launches.
-4. Connect the GUI and guard as described below. The current simulation guard only publishes `/cmd_vel` and cannot enable this mock by itself.
-5. Before hardware arrives, check wheel signs, RPM display, yaw, release, stale commands, controller failure and IMU dropout. Repeat with actual hardware before ground trials.
-
-Start only the fixture from `Autonmous_Ws` on the Humble laptop. Use the same isolated environment in each participating terminal.
+Run on the laptop desktop with Docker access and the existing `autonomous27:gui`, `autonomous27:jazzy` and `microros/micro-ros-agent:jazzy` images. Close terminal command publishers first. Keep all wheels secured clear of the ground, maintain clearance and provide an independent emergency power stop. KEY and GUI stop are software controls.
 
 ```bash
-source /opt/ros/humble/setup.bash
-export ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=175
-python3 testing/mocks/control/mock_stm32.py
+cd ~/Desktop/PROJECTS/SHAKHR/Autonmous-27/Autonmous_Ws
+bash scripts/launch_rover.sh
 ```
 
-The mock starts idle. Both command and true enable must refresh within 250 ms. Mock status values are 0 idle, 1 enabled and 2 controller fault. Toggle `controller_fault` or `drop_imu` with `ros2 param set /mock_stm32 controller_fault true` or the equivalent parameter name. Set back to false to clear.
+1. Choose **Simulation** for the existing Gazebo teleop session on domain 174, or **Physical rover** for the USB dashboard on domain 0. Close and relaunch to switch.
+2. For physical operation, connect the Black Pill via USB-C and click **CONNECT DRIVE**. The host starts the serial Agent or borrows a matching running `rover_drive_agent`. No motor commands are needed to see feedback.
+3. Wait for fresh feedback. Check both boards online, valid voltages, no motor errors, four stopped wheels and **STM DISARMED**. Do not rely on ROS topic discovery alone.
+4. Confirm direction individually. Start with **FL only**, **1 RPM** and **W = positive**. Press **ARM** with controls released. Wait for **STM ARMED**. Briefly hold W or the forward pad, release and check target, measured RPM and ticks. Use DISARM before changing wheel, speed or sign. A small target may be below the motor deadband.
+5. Repeat for FR, RL and RR. Select **All wheels** only if all four signs agree. W/S drive, A/D or Q/E request differential turning. **Space**, **Esc** or **E-STOP** latches a software stop. Resetting the latch does not arm.
 
-The fixture computes ideal wheel speeds and yaw from commands using simulation geometry. It resumes on fresh inputs and cannot validate physical feedback, independent stopping, a latched rearm policy or micro-ROS transport.
+The keyboard and on-screen pad use a 1–10 RPM target limit. The initial sign is provisional. The single sign selector reverses every channel. If signs differ, stay in individual mode until the mapping is corrected. Physical joystick input is disabled. There is no wheel-radius conversion or autonomous command input in this bench version.
 
-## Ownership and hardware
+## What Connect starts
 
-| Owner | First deployment | Later |
+The desktop [session manager](../../scripts/drive_session.py) owns a private socket for this GUI instance. It opens the mapped serial device only on Connect. Disconnect and exit stop only the Agent this session created. A borrowed Agent remains running. If a manually launched Agent lost its serial connection, close that Agent in its own terminal before reconnecting. The GUI never mounts the Docker socket.
+
+The drive board defaults to the previously observed USB serial `366735643133`. On a replacement board, identify its unique symlink with `ls -l /dev/serial/by-id/` and set `ROVER_DRIVE_DEVICE` to that full path before launching. Avoid selecting by port order when multiple boards are connected.
+
+The [manual bridge](../scripts/blackpill_bridge.py) runs on the GUI ROS worker as `/manual_drive_bridge`. It receives local requests and reports acknowledged state. The existing simulation guard stays on the Gazebo path.
+
+| Topic | Direction at STM #1 | Payload |
 |---|---|---|
-| Embedded teammate · STM #1 (HV_D) | Two dual-channel hoverboard controllers over USART1 and USART2, four measured wheel speeds, local watchdog | Two drill motors and encoders via Cytron MDD10A |
-| Embedded teammate · STM #3 (Sensors) | BNO055 over I2C1 on PB8/PB9 at `0x28` | Load cells, pH and servos |
-| Embedded teammate · STM #2 (Steering) | Deferred if steering can be mechanically secured straight | Four steering motors and encoders |
-| Jetson and GUI team | micro-ROS Agents, manual guard, launch configuration and dashboard | Drill controls and feedback |
+| `/drive/arm` | Input, reliable | `std_msgs/msg/Bool` false resets, true requests ARM |
+| `/wheel_cmd` | Input, best effort | `std_msgs/msg/Float32MultiArray` FL, FR, RL, RR in RPM at about 20 Hz while armed |
+| `/wheel_state` | Output, best effort | `std_msgs/msg/Float32MultiArray` 23 fields at about 10 Hz |
 
-The [hardware pin map](../../../../HardWare/planning/master_pinouts_and_interfaces.md) assigns drive and drill to STM #1. Keep drill outputs inhibited throughout drive bring-up. Confirm which physical wheels connect to each controller before assigning signs or positions.
+Feedback uses indices 0–3 RPM, 4–5 volts, 6–9 errors, 10–11 online, 12–13 °C, 14–17 Hall ticks, 18–21 amperes and 22 ARM acknowledgment. The live drive panel and encoder table consume these measurements directly.
 
-## Proposed ROS 2 handoff
+An operator ARM click requests false, waits for fresh disarmed feedback, then requests true once. Only hardware acknowledgment enables movement. Idle while armed sends zero RPM. Releasing the controls requests zero. The firmware allows five seconds to the first packet and disarms after 200 ms without subsequent commands. No continuous ARM heartbeat is required by this firmware.
 
-| Topic | Type | Publisher → subscriber | Target |
-|---|---|---|---|
-| `/cmd_vel_manual` | `geometry_msgs/msg/Twist` | GUI → Jetson guard | 20 Hz |
-| `/drive/cmd_vel` | `geometry_msgs/msg/Twist` | Jetson guard → STM #1 | 20 Hz |
-| `/drive/enable` | `std_msgs/msg/Bool` | Jetson guard → STM #1 | 20 Hz |
-| `/joint_states` | `sensor_msgs/msg/JointState` | STM #1 → GUI | 20 Hz |
-| `/drive/status` | `std_msgs/msg/UInt32` | STM #1 → Jetson | 5 Hz |
-| `/imu/data` | `sensor_msgs/msg/Imu` | STM #3 → GUI | 50 Hz |
+## Bench acceptance checklist
 
-- Use forward `linear.x` in m/s and yaw `angular.z` in rad/s. STM #1 mixes wheel commands using measured track width and wheel radius.
-- Send measured joint velocities in rad/s for `front_left_wheel_joint`, `front_right_wheel_joint`, `rear_left_wheel_joint` and `rear_right_wheel_joint`. The GUI converts to RPM.
-- Agree on status bits, QoS, timestamps, command expiry and how GUI arming reaches the guard before connecting motors. Zero velocity alone does not establish authorization.
-- Require fresh commands and enable at STM #1. Start disarmed, stop both controllers on link failure and require explicit rearming after recovery.
+- [ ] Verify simulation starts without requesting a hardware Agent. Verify missing USB, an incompatible Agent or conflicting publishers cannot enable drive.
+- [ ] Verify the GUI starts disarmed, reads all 23 fields and distinguishes requested RPM from measured RPM. Confirm KEY and rejected ARM leave controls inhibited.
+- [ ] Confirm individual wheel mapping, direction and release before combined movement. Holding a nonzero command for 2.5 seconds requests a disarm. This software limit does not guarantee a physical stop within three seconds.
+- [ ] Verify focus loss, leaving Rover Drive, invalid feedback, lost Agent, stale UI or feedback (300 ms), E-STOP and reconnect require a new ARM action. Confirm actual time to rest using the [system test guide](../../../../SYSTEM_TEST_GUIDE.md).
+- [ ] Keep ground operation pending independent stopping checks, measured geometry, verified steering, direction and operating limits.
 
-## Work in parallel
+## Next boards and supervisor
 
-### 1. Jetson and GUI team
-
-- [ ] Confirm the Jetson ROS 2 distribution and matching micro-ROS Agent version. Use separate USB CDC Agents for `/dev/rover_drive` and `/dev/rover_sensors` with stable device names.
-- [ ] Add `hardware_manual.launch.py` alongside the [existing manual launch](../launch/gui_teleop.launch.py). Exclude Gazebo, simulation time and autonomous publishers.
-- [ ] Adapt the [manual guard](../scripts/teleop_guard.py) for hardware limits, enable handling and stale inputs. Make it the sole publisher of guarded drive commands.
-- [ ] Set the hardware GUI to publish only to `/cmd_vel_manual` and select **Joint states** for RPM. Check saved settings for a direct `/cmd_vel` override.
-- [ ] In an isolated ROS domain, use mock wheel and IMU publishers to check the dashboard, command limits, key release, disarming and timeout behavior.
-
-### 2. Embedded teammate
-
-- [ ] Identify both hoverboard MCU and PCB revisions. Confirm [USART firmware compatibility](https://github.com/EFeru/hoverboard-firmware-hack-FOC/wiki/Variant-USART), signal levels and connector pinouts. Leave sideboard 15 V disconnected.
-- [ ] With wheels elevated, validate one controller first, then both. Record each channel's wheel, direction and measured RPM against an independent reference.
-- [ ] Bring up STM #1 over USB CDC with local command expiry and controller feedback monitoring independent of the micro-ROS executor.
-- [ ] Bring up STM #3 independently. Verify BNO055 mounting axes, calibration, quaternion, angular velocity in rad/s and acceleration in m/s².
-
-### 3. Joint deployment checks
-
-- [ ] With propulsion inhibited, remove mock publishers, verify topic ownership, confirm both Agents reconnect disarmed and check the independent emergency stop.
-- [ ] With wheels elevated, verify forward, reverse, turning, release and four independent RPM readings. Rotate the IMU to confirm live orientation.
-- [ ] Exercise GUI, network, Agent, USB and individual controller loss on a controlled fixture. Record actual stopping times and verify no automatic restart.
-- [ ] Proceed to a supervised low-speed ground trial only with verified steering alignment, electrical protection, independent stopping and approved operating limits. Record stopping distance and telemetry using [system test guide sections H and I](../../../../SYSTEM_TEST_GUIDE.md).
-
-### 4. After first drive
-
-- [ ] Extend STM #1 with two drill PWM/direction channels and quadrature encoder feedback. Agree on drill commands, feedback and independent arming with the embedded teammate.
-- [ ] Validate drill interlocks on a guarded fixture and confirm drive timing and watchdogs remain effective.
-
-## Schedule estimate
-
-Allow **4–6 working days** for first deployment if the controllers are compatible, the Jetson environment is ready and both teams work in parallel. Allow another **1–2 days** for initial drill integration. Revisit the estimate once the first controller returns measured RPM and the first Agent connects.
+Follow the [hardware pin map](../../../../HardWare/planning/master_pinouts_and_interfaces.md). Add STM #3 for BNO055 and STM #2 for steering with independent USB identities, Agent names and node names. The drill stays on STM #1. Move authorization into the [planned supervisor](../../Supervisor/doc/README.md) before sharing control with navigation. Keep one writer for the STM drive topics.
