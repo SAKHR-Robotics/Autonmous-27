@@ -13,11 +13,23 @@ bash scripts/launch_rover.sh
 
 1. Choose **Simulation** for the existing Gazebo teleop session on domain 174, or **Physical rover** for the USB dashboard on domain 0. Close and relaunch to switch.
 2. For physical operation, connect the Black Pill via USB-C and click **CONNECT DRIVE**. The host starts the serial Agent or borrows a matching running `rover_drive_agent`. No motor commands are needed to see feedback.
-3. Wait for fresh feedback. Check **Drive live**, **STM DISARMED**, no fault message and four stopped wheels. Use **Wheel RPM** and **Encoder ticks** to switch each reading on or off beside all four wheels. A dash means the reading is unavailable. Check supply voltages separately. Do not rely on ROS topic discovery alone.
-4. Confirm direction individually. Start with **Front left**, **1 RPM** and **Forward (W)** set to **Positive RPM**. Press **ARM** with controls released. Wait for **STM ARMED**. Briefly hold W or the forward pad, release and compare the speed limit with measured RPM and check ticks. Use DISARM before changing wheel, speed or sign. A small target may be below the motor deadband.
-5. Repeat for FR, RL and RR. Select **All wheels** only if all four signs agree. W/S drive, A/D or Q/E request differential turning. **Space**, **Esc** or **E-STOP** latches a software stop. Resetting the latch does not arm.
+3. Check **Drive live**, **STM DISARMED** and four stopped wheels under **Motors**. Check **Sensors → Drive Encoders** for ticks. Check supply voltages separately.
+4. Return to **Drive**. Speed starts at **10%** (1 RPM). Arm with the controls released. Wait for **STM ARMED** before briefly holding W with all wheels elevated. Release and verify each wheel's direction and stop. The positive RPM convention still needs confirmation on the mounted rover.
+5. Disarm after the check. **Space**, **Esc** or **E-STOP** latches a software stop. Resetting the latch does not arm.
 
-The keyboard and on-screen pad use a 1–10 RPM target limit. The initial sign is provisional. The single sign selector reverses every channel. If signs differ, stay in individual mode until the mapping is corrected. Physical joystick input is disabled. There is no wheel-radius conversion or autonomous command input in this bench version.
+### Physical controls
+
+| Input | Effect |
+|---|---|
+| W / S | All four wheels forward / reverse |
+| A / D | Skid steer left / right. At rest the two sides turn in opposite directions. |
+| Speed slider | 0–100% of 10 RPM. Zero requests zero RPM and leaves the arm state unchanged. |
+| T / G | Increase / decrease speed by five percentage points per press with keyboard controls enabled. |
+| Leave Drive | Request disarm. Returning to Drive requires a fresh ARM action. |
+
+The speed setting applies immediately while driving. Mixed commands stay within the selected limit. Use CSV recording to capture readings during motion. The physical PS4 page monitors input only.
+
+**Map** and **Modules** monitor existing perception, SLAM, planning and control topics. Waypoint edits stay local. **Camera & ROS** exposes camera and telemetry settings. Reconnect to apply topic changes. The read-only observer runs separately from the drive worker and does not start autonomy, send goals or publish drive commands.
 
 ## What Connect starts
 
@@ -33,7 +45,7 @@ The [manual bridge](../../scripts/deployment/blackpill_bridge.py) runs on the GU
 | `/wheel_cmd` | Input, best effort | `std_msgs/msg/Float32MultiArray` FL, FR, RL, RR in RPM at about 20 Hz while armed |
 | `/wheel_state` | Output, best effort | `std_msgs/msg/Float32MultiArray` 23 fields at about 10 Hz |
 
-Feedback uses indices 0–3 RPM, 4–5 volts, 6–9 errors, 10–11 online, 12–13 °C, 14–17 Hall ticks, 18–21 amperes and 22 ARM acknowledgment. The drive view shows measured RPM and ticks. Controller faults and the STM arm acknowledgment remain visible even when both readings are hidden.
+Feedback uses indices 0–3 RPM, 4–5 volts, 6–9 errors, 10–11 online, 12–13 °C, 14–17 Hall ticks, 18–21 amperes and 22 ARM acknowledgment. Motors shows measured RPM. Sensors shows RPM and ticks. Controller faults and the STM arm acknowledgment remain visible in the header.
 
 An operator ARM click requests false, waits for fresh disarmed feedback, then requests true once. Only hardware acknowledgment enables movement. Idle while armed sends zero RPM. Releasing the controls requests zero. The firmware allows five seconds to the first packet and disarms after 200 ms without subsequent commands. No continuous ARM heartbeat is required by this firmware.
 
@@ -41,8 +53,8 @@ An operator ARM click requests false, waits for fresh disarmed feedback, then re
 
 - [ ] Verify simulation starts without requesting a hardware Agent. Verify missing USB, an incompatible Agent or conflicting publishers cannot enable drive.
 - [ ] Verify the GUI starts disarmed, accepts 23-field feedback and shows measured RPM independently of the speed limit. Confirm KEY and rejected ARM leave controls inhibited.
-- [ ] Confirm individual wheel mapping, direction and release before combined movement. Holding a nonzero command for 2.5 seconds requests a disarm. This software limit does not guarantee a physical stop within three seconds.
-- [ ] Verify focus loss, invalid feedback, lost Agent, stale UI or feedback (300 ms), E-STOP and reconnect require a new ARM action. Confirm actual time to rest using the [system test guide](../../../../SYSTEM_TEST_GUIDE.md).
+- [ ] Confirm each wheel’s mapping, direction and release on the elevated rover before ground operation. Holding a nonzero command for 2.5 seconds requests a disarm. This software limit does not guarantee a physical stop within three seconds.
+- [ ] Verify leaving Drive, focus loss, invalid feedback, lost Agent, stale UI or feedback (300 ms), E-STOP and reconnect require a new ARM action. Confirm actual time to rest using the [system test guide](../../../../SYSTEM_TEST_GUIDE.md).
 - [ ] Keep ground operation pending independent stopping checks, measured geometry, verified steering, direction and operating limits.
 
 ## Next boards and supervisor
