@@ -87,7 +87,7 @@ class BlackPillBridge:
             requested = 0.
         return ramp(current, requested, dt)
 
-    def tick(self, request, target, updated):
+    def tick(self, request, target, updated, pause=False):
         now = time.monotonic()
         fault = self.fault(now)
         stale_ui = now - updated > STALE
@@ -131,11 +131,19 @@ class BlackPillBridge:
             self.stop('Black Pill disarmed')
         elif len(target) != 4 or not all(math.isfinite(v) and abs(v) <= MAX_RPM for v in target):
             self.stop('Invalid target')
-        elif now >= self.next_send:
+        elif pause or now >= self.next_send:
             # Limit the step after a stalled worker. Never replay missed commands.
             dt = min(SEND_PERIOD * 2, now - self.last_send)
             previous = self.target
-            self.target = tuple(self.wheel_target(i, rpm, dt) for i, rpm in enumerate(target))
+            if pause:
+                # Losing the operator view must stop immediately without revoking ARM.
+                for i, old in enumerate(previous):
+                    if old:
+                        self.direction[i] = old
+                self.target = ZERO
+                self.next_send = now
+            else:
+                self.target = tuple(self.wheel_target(i, rpm, dt) for i, rpm in enumerate(target))
             self.speed.publish(Float32MultiArray(data=list(self.target)))
             self.last_send = time.monotonic()
             for i, old in enumerate(previous):

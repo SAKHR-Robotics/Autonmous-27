@@ -25,7 +25,7 @@ bash scripts/launch_rover.sh
 | A / D | Skid steer left / right. At rest the two sides turn in opposite directions. |
 | Speed slider | 0–100% of 200 RPM. Zero requests zero RPM and leaves the arm state unchanged. |
 | T / G | Increase / decrease speed by five percentage points per press with keyboard controls enabled. |
-| Leave Drive | Request disarm. Returning to Drive requires a fresh ARM action. |
+| Leave Drive | Command immediate zero and stay armed. Focus loss and minimize do the same. Press a direction again after returning. |
 
 The slider selects a target. Full scale matches the STM command mapping, and actual loaded speed remains unverified. Commands ramp up at 100 RPM/s and down at 400 RPM/s. Release from full scale takes about 0.5 s to command zero. Physical stopping time can differ. Reversal waits for a fresh zero RPM reading per wheel. Disarm, faults and E-STOP bypass the ramp. Mixed commands stay within the selected limit. Use CSV recording to capture readings during motion. The physical PS4 page monitors input only.
 
@@ -34,6 +34,8 @@ The slider selects a target. Full scale matches the STM command mapping, and act
 ## What Connect starts
 
 The desktop [session manager](../../scripts/deployment/drive_session.py) owns a private socket for this GUI instance. It opens the mapped serial device only on Connect. Disconnect and exit stop only the Agent this session created. A borrowed Agent remains running. If a manually launched Agent lost its serial connection, close that Agent in its own terminal before reconnecting. The GUI never mounts the Docker socket.
+
+The three STM indicators track fresh ROS feedback from the expected clients in [boards.json](../../Supervisor/rover_supervisor/boards.json). Steering and Sensors are not configured yet. Connect starts only the drive Agent.
 
 The drive board defaults to the previously observed USB serial `366735643133`. On a replacement board, identify its unique symlink with `ls -l /dev/serial/by-id/` and set `ROVER_DRIVE_DEVICE` to that full path before launching. Avoid selecting by port order when multiple boards are connected.
 
@@ -54,7 +56,7 @@ An operator ARM click requests false, waits for fresh disarmed feedback, then re
 - [ ] Verify simulation starts without requesting a hardware Agent. Verify missing USB, an incompatible Agent or conflicting publishers cannot enable drive.
 - [ ] Verify the GUI starts disarmed, accepts both feedback formats and shows measured RPM independently of the speed limit. Confirm KEY and rejected ARM leave controls inhibited.
 - [ ] Confirm each wheel’s mapping, direction and release on the elevated rover before ground operation. Check continued motion beyond 2.5 seconds while held, zero feedback before reversal and the STM peak gap against the 200 ms watchdog.
-- [ ] Verify leaving Drive, focus loss, invalid feedback, lost Agent, stale UI or feedback (300 ms), E-STOP and reconnect require a new ARM action. Confirm actual time to rest using the [system test guide](../../../../SYSTEM_TEST_GUIDE.md).
+- [ ] Verify tab changes and focus loss command zero without disarming or resuming automatically. Confirm invalid feedback, lost Agent, stale UI or feedback (300 ms), E-STOP and reconnect require a new ARM action. Confirm actual time to rest using the [system test guide](../../../../SYSTEM_TEST_GUIDE.md).
 - [ ] Keep ground operation pending independent stopping checks, measured geometry, verified steering, direction and operating limits.
 
 ## Next boards and supervisor
