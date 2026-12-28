@@ -9,7 +9,7 @@ The detailed architecture, interfaces, and implementation checklist are in [CONT
 | Phase | Result | Status |
 | --- | --- | --- |
 | 1 — GUI + Gazebo teleop | Driving, camera feeds, wheel RPM, IMU, pose, and stop/timeout handling | Integrated; live Docker movement/feedback/cameras/timeout verified; operator checklist remains |
-| 2 — Shared command ownership | Jetson selects manual or autonomous control; Nav2 action feedback/cancel in GUI | Planned |
+| 2 — Shared command ownership | Manual and autonomous selection, lifecycle and Nav2 goals | [Supervised Gazebo](../Supervisor/doc/README.md) implemented, live acceptance and Jetson deployment pending |
 | 3 — Jetson + STM32 motor loop | USB micro-ROS drive, authorization and telemetry | Laptop bench path implemented, physical GUI validation and Jetson migration pending |
 | 4 — Payload controls | Drill, load cells, auxiliary outputs, and later arm interface | Planned |
 | 5 — Steering + integrated autonomy | Four steering motors, matching odometry/navigation, full rover operation | Deferred until the current skid-steer system is finished |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch Phase 1 entirely in the project's Jazzy/Harmonic environment.
+# Launch the GUI entirely in the project's Jazzy/Harmonic environment.
 set -e
 CONTROL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DOCKER_DIR="$(cd "$CONTROL_DIR/../docker" && pwd)"
@@ -24,12 +24,15 @@ if ! docker image inspect autonomous27:gui >/dev/null 2>&1; then
 fi
 
 if [[ "${1:-}" == --select ]]; then
-    # The chooser runs in the Jazzy image. Exit 42 requests the existing simulation session.
+    # The chooser runs in the Jazzy image. Exit 42 selects manual Gazebo and 43 selects supervised Gazebo.
     result=0
     ROVER_ROS_DOMAIN_ID=0 python3 "$CONTROL_DIR/../scripts/deployment/drive_session.py" \
         "$DOCKER_DIR/compose.gui.yaml" || result=$?
-    if [[ "$result" != 42 ]]; then exit "$result"; fi
-    export ROVER_ROS_DOMAIN_ID=174 ROVER_GUI_PROFILE=gazebo-teleop
+    case "$result" in
+        42) export ROVER_ROS_DOMAIN_ID=174 ROVER_GUI_PROFILE=gazebo-teleop ;;
+        43) export ROVER_GUI_PROFILE=supervised-sim ;;
+        *) exit "$result" ;;
+    esac
     shift
 fi
 
@@ -49,5 +52,10 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
+
+if [[ "${ROVER_GUI_PROFILE:-}" == supervised-sim ]]; then
+    export ROVER_ROS_DOMAIN_ID=175
+    export ROVER_WORLD="${ROVER_WORLD:-final_world_R&A.world}"
+fi
 
 exec docker compose -f "$DOCKER_DIR/compose.gui.yaml" up --abort-on-container-exit

@@ -11,7 +11,9 @@ Run host commands from Autonmous_Ws. Use one development container and one owner
 
 Run `bash scripts/launch_rover.sh` on the host for the [Gazebo or physical drive selector](../Control/docs/FastDeploy.md). Physical Connect manages the drive Agent. No separate development shell is required.
 
-Both choices start a [read-only supervisor](../Supervisor/doc/README.md) automatically. See its badge in the footer or open **Sensors → ROS Diagnostics**. Use `bash scripts/launch_supervisor.sh physical` or `bash scripts/launch_supervisor.sh simulation` only for standalone monitoring.
+Choose **Simulation · Manual + Autonomous** for the [supervised Gazebo stack](../Supervisor/doc/README.md) on domain 175. It starts the command selector, mapping, terrain perception and lifecycle-managed Nav2 together. Do not start a second guard or planning stack.
+
+The standalone Gazebo and physical choices start a read-only supervisor automatically. See its badge in the footer or open **Sensors → ROS Diagnostics**. Use `bash scripts/launch_supervisor.sh physical` or `bash scripts/launch_supervisor.sh simulation` only for standalone monitoring.
 
 ## Deployment · laptop USB
 
@@ -44,4 +46,4 @@ Simulation uses Gazebo time and simulated sensors. A module's `prod` flag select
 
 First physical deployment follows [FastDeploy](../Control/docs/FastDeploy.md). The Jetson needs wall time, hardware drivers, USB CDC Agents and one manual command authority. Exclude Gazebo and Nav2. Connect the laptop GUI to the Jetson on the same ROS domain. There is no production launcher yet.
 
-Later [supervised operation](../Supervisor/doc/README.md) adds runtime mode selection and lifecycle control. See the [GUI guide](../../../GUI/README.md).
+Runtime mode selection and lifecycle control are available in supervised simulation. See the [GUI guide](../../../GUI/README.md).

@@ -78,13 +78,13 @@ The separate live Docker check used Gazebo's actual sensor topics and the GUI's 
 
 ## Phase 2 — integrate manual and autonomous command ownership
 
-The existing Nav2 flow is global planner → `/plan` → MPPI → `/cmd_vel_nav` → velocity smoother → `/cmd_vel`. The simulator consumes body velocity; a global path is not a motor command.
+Use the [supervised Gazebo session](../Supervisor/doc/README.md) on domain 175 for this phase. The original manual simulator and USB drive remain separate.
 
-- [ ] Add a Jetson supervisor with explicit DISARMED, MANUAL, AUTONOMOUS, and FAULT states, source freshness checks, operator enable, and a published authoritative status.
-- [ ] Give GUI and autonomous velocities separate inputs. Route both through one agreed selection/limiting chain, with exactly one final actuator-command publisher. Remap the current Nav2 final output when adding that selector.
-- [ ] On manual takeover, cancel/suspend navigation and stop before handing over. Define whether a lost operator link cancels autonomy or permits an already approved mission to continue.
-- [ ] Replace GUI `/goal_pose` publishing with a Nav2 action client supporting acceptance, progress, cancellation, and completion; base waypoint progression on action results.
-- [ ] Add EKF/SLAM/perception progressively and show their actual data. Remove standalone static/Gazebo transforms when EKF and SLAM take ownership of `odom -> base_link` and `map -> odom`.
+- [x] Implement simulation state transitions, independent operator and velocity watchdogs, fault reset, E-STOP and confirmed status.
+- [x] Route manual commands and the guarded Nav2 stream through one velocity publisher. Stop and cancel on operator loss or manual takeover.
+- [x] Add GUI mode requests and NavigateToPose progress, cancellation and result-driven queue progression.
+- [x] Launch EKF, RTAB-Map and terrain perception with simulation time. Manage Nav2 activation through its lifecycle manager.
+- [ ] Run the simulation acceptance scenarios, then migrate authority and the operator protocol to Jetson separately.
 
 Completion: GUI manual and navigation operation both work, mode switches are visible and deterministic, and simultaneous publishers cannot fight over actuator output.
 

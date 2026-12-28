@@ -30,8 +30,13 @@ services:
       - -lc
       - >-
         source /opt/ros/jazzy/setup.bash &&
+        extras=() &&
+        if [[ "$${ROVER_GUI_PROFILE}" == supervised-sim ]]; then
+          extras=(/workspace/SLAM/rover_slam /workspace/Perception/terrain_geometry
+          /workspace/Perception/terrain_geometry_msgs /workspace/PathPlanning/erc_path_planner);
+        fi &&
         colcon --log-base /tmp/gui_ws/log build
-        --base-paths /workspace/Rover/my_robot_description /workspace/worlds
+        --base-paths /workspace/Rover/my_robot_description /workspace/worlds "$${extras[@]}"
         --build-base /tmp/gui_ws/build --install-base /tmp/gui_ws/install
         --symlink-install --cmake-args -DBUILD_TESTING=OFF &&
         source /tmp/gui_ws/install/setup.bash &&

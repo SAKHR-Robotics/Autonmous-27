@@ -1,11 +1,11 @@
-"""Phase 1: Gazebo, manual timeout guard, and the existing external rover GUI."""
+"""Gazebo and the rover GUI with one manual guard or the simulation supervisor."""
 
 import os
 import sys
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess,
+from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess, GroupAction,
                             IncludeLaunchDescription, OpaqueFunction, RegisterEventHandler)
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
@@ -32,13 +32,34 @@ def setup(context):
     if not os.path.isfile(gui_python):
         raise ValueError('gui_python must point to Python with rclpy and GUI dependencies')
     share = get_package_share_directory('my_robot_description')
-    guard = ExecuteProcess(cmd=[sys.executable, os.path.join(control, 'scripts', 'teleop_guard.py')],
-                           output='screen')
+    supervised = gui_profile == 'supervised-sim'
+    stack = []
+    if supervised:
+        if os.environ.get('ROS_DOMAIN_ID') != '175':
+            raise ValueError('Supervised simulation requires ROS_DOMAIN_ID=175')
+        guard = ExecuteProcess(cmd=[sys.executable, '-m', 'rover_supervisor.simulation',
+                                    '--ros-args', '-p', 'use_sim_time:=true'],
+                               cwd=os.path.join(ws_root, 'Supervisor'), output='screen')
+        for package, filename, args in (
+            ('rover_slam', 'slam_bringup.launch.py', {'launch_encoder': 'false', 'odom_topic': '/odom'}),
+            ('terrain_geometry', 'terrain.launch.py', {'terrain_profile': 'mars_rover1'}),
+            ('erc_path_planner', 'path_planning.launch.py',
+             {'autostart': 'false', 'guard_output': '/cmd_vel_auto', 'use_slam': 'true'}),
+        ):
+            path = os.path.join(get_package_share_directory(package), 'launch', filename)
+            stack.append(GroupAction(actions=[IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(path),
+                launch_arguments={'use_sim_time': 'true', **args}.items())]))
+    else:
+        guard = ExecuteProcess(cmd=[sys.executable, os.path.join(control, 'scripts', 'teleop_guard.py')],
+                               output='screen')
     gui_cmd = [gui_python, entry]
     if gui_profile == 'gazebo-teleop':
         gui_cmd.append('--gazebo-teleop')
     else:
         gui_cmd.extend(['--rover', '--profile', gui_profile])
+    if supervised:
+        gui_cmd.append('--auto-connect')
     if world:
         gui_cmd.extend(['--world', world])
     gui = ExecuteProcess(
@@ -47,7 +68,7 @@ def setup(context):
         additional_env={'ROVER_WS_DIR': ws_root},
         output='screen',
     )
-    is_full_sim = gui_profile == 'full-sim'
+    is_full_sim = supervised or gui_profile == 'full-sim'
     return [
         IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'gazebo.launch.py')),
             launch_arguments={
@@ -58,10 +79,10 @@ def setup(context):
                 'publish_camera_tf': 'false',
             }.items()),
         RegisterEventHandler(OnProcessExit(target_action=guard,
-            on_exit=[EmitEvent(event=Shutdown(reason='Teleop guard exited'))])),
+            on_exit=[EmitEvent(event=Shutdown(reason='Velocity authority exited'))])),
         RegisterEventHandler(OnProcessExit(target_action=gui,
             on_exit=[EmitEvent(event=Shutdown(reason='Rover GUI closed'))])),
-        guard, gui,
+        guard, *stack, gui,
     ]
 
 

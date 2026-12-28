@@ -1,5 +1,27 @@
 # Rover supervisor specification
 
+## Supervised Gazebo operation
+
+From Autonmous_Ws run `bash scripts/launch_rover.sh` and choose **Simulation · Manual + Autonomous**. To skip the selector run `bash Control/scripts/run_gui_docker.sh --profile supervised-sim`. This session uses domain 175, Gazebo time and the locked steering model. The desktop starts SLAM, terrain perception, the obstacle bridge, Nav2 with autostart disabled, the [simulation supervisor](../rover_supervisor/simulation.py) and the GUI. It opens no STM connections. The old manual simulator on 174 and USB on 0 still use the observer described below.
+
+1. Wait for **DISARMED** and an enabled ARM button. The status line explains missing inputs.
+2. Select **Manual** and arm with controls released. Use the Drive tab. Leaving Drive clears manual input.
+3. Select **Autonomous**. The supervisor sends zero, waits for fresh stationary odometry and checks the map, filtered odometry, obstacle cloud and map-to-base transform. It starts or resumes the Nav2 group and checks each managed node.
+4. Arm again. In **AUTO READY**, send a map goal or choose **Run Queue**. The supervisor snapshots the queue, sends one NavigateToPose action at a time and reports progress. Only a successful result followed by a confirmed stop advances the queue.
+5. Select **Manual**, cancel or disarm to inhibit velocity immediately, cancel the current action, pause Nav2 and wait for a confirmed stop. Completion also returns to disarmed Manual. Faults and E-STOP require reset, then a new ARM. Restart the simulation if lifecycle or action state cannot be confirmed.
+
+### Simulation interfaces
+
+| Channel | Owner and behavior |
+|---|---|
+| `/control/request` | GUI sends ordered JSON String requests for manual, autonomous, arm, disarm, mission, cancel, estop or reset. A mission carries map-frame [x metres, y metres, yaw radians] triples. Enabling requests carry the current supervisor session, transition number, operator ID and same-host monotonic timestamp. |
+| `/control/heartbeat` | The GUI worker sends the operator ID while the input loop and supervisor reports are fresh. Loss for 500 ms inhibits movement. |
+| `/control/state` | The supervisor reports the acknowledged mode, phase, readiness, reason, Nav2 lifecycle, waypoint and remaining distance at about 10 Hz. |
+| `/cmd_vel_manual`, `/cmd_vel_auto` | The dashboard and navigation guard supply independent Twist inputs. Only the supervisor publishes `/cmd_vel` at 20 Hz. Limits are 0.5 m/s and 1 rad/s. Commands expire after 300 ms. |
+| `/lifecycle_manager_pathplanning/manage_nodes`, `/navigate_to_pose` | [Nav2 integration](../rover_supervisor/navigation.py) uses asynchronous STARTUP, PAUSE and RESUME operations and tracks action acceptance, feedback, cancellation and terminal results. |
+
+This profile uses local same-host time and an ordered request topic. The proposed Jetson services below remain separate deployment work. The simulation does not commission physical control. Live acceptance is pending.
+
 ## Stage 0 · automatic observer
 
 Start the GUI with `bash scripts/launch_rover.sh` and choose **Physical rover** or **Simulation**. The [GUI session](../rover_supervisor/gui_session.py) opens inside the existing container on the selected domain. It listens to `/supervisor/state` independently of the drive and camera links. After one second of discovery with no publisher it starts the [supervisor node](../rover_supervisor/node.py). If a publisher is already present, the GUI follows its status and flags conflicting or incompatible reports.
@@ -41,9 +63,9 @@ ROS_DOMAIN_ID=174 ros2 service call /supervisor/preview_auto std_srvs/srv/SetBoo
 
 Use `false` to return to manual observation. Switching clears the previous sample. The preview waits for a fresh selected input, reports conflicts or expiry, and never falls back. Autonomous preview expects the future guarded `/cmd_vel_auto` stream. The raw Nav2 `/cmd_vel_nav` stream does not qualify. An offline autonomous source is expected in standalone Gazebo. The service changes only the observer and leaves the simulation guard in charge.
 
-## Next stages · proposed control authority
+## Proposed Jetson control authority
 
-First validate source selection in simulation. Then implement the heartbeat, stop latch, disarmed handover and lifecycle checks below before replacing any existing command owner. All `/control/*` interfaces below are proposals.
+Validate the simulation handover and lifecycle checks before moving control to the Jetson. The service contracts below are deployment proposals.
 
 ## Handoff from the laptop bench
 

@@ -33,9 +33,12 @@ def setup(context):
     for part in ('planner', 'controller', 'navigation'):
         if LaunchConfiguration('launch_' + part).perform(context).lower() in ('true', '1'):
             lifecycle_nodes.extend(owned[part])
+        arguments = dict(common)
+        if part == 'navigation':
+            arguments['guard_output'] = LaunchConfiguration('guard_output')
         actions.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(os.path.join(share, 'launch', part + '.launch.py')),
-            launch_arguments=common.items(), condition=IfCondition(LaunchConfiguration('launch_' + part))))
+            launch_arguments=arguments.items(), condition=IfCondition(LaunchConfiguration('launch_' + part))))
     actions += [
         IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'obstacle_bridge.launch.py')),
             launch_arguments={'use_sim_time': LaunchConfiguration('use_sim_time'),
@@ -56,7 +59,7 @@ def setup(context):
 def generate_launch_description():
     share = get_package_share_directory('erc_path_planner')
     defaults = {
-        'use_slam': 'true', 'map': '', 'use_sim_time': 'false', 'autostart': 'true',
+        'guard_output': 'cmd_vel', 'use_slam': 'true', 'map': '', 'use_sim_time': 'false', 'autostart': 'true',
         'params_file': os.path.join(share, 'config', 'nav2_params.yaml'),
         'odom_topic': '/odometry/filtered', 'obstacles_topic': '/perception/obstacles_only',
         'launch_planner': 'true', 'launch_controller': 'true', 'launch_navigation': 'true',

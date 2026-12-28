@@ -13,7 +13,10 @@ setup(
     zip_safe=False,
     maintainer="Saif",
     maintainer_email="saif@erc-rover.org",
-    description="Read-only rover health and control-source observer.",
+    description="Rover observer and supervised Gazebo controller.",
     license="MIT",
-    entry_points={"console_scripts": ["supervisor = rover_supervisor.node:main"]},
+    entry_points={"console_scripts": [
+        "supervisor = rover_supervisor.node:main",
+        "simulation_supervisor = rover_supervisor.simulation:main",
+    ]},
 )

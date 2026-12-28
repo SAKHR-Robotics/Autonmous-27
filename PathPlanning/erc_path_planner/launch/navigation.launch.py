@@ -23,6 +23,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('use_sim_time', default_value='false'),
         DeclareLaunchArgument('autostart', default_value='true'),
+        DeclareLaunchArgument('guard_output', default_value='cmd_vel'),
         DeclareLaunchArgument('manage_lifecycle', default_value='true'),
         DeclareLaunchArgument('odom_topic', default_value='/odometry/filtered'),
         DeclareLaunchArgument('params_file', default_value=os.path.join(share, 'config', 'nav2_params.yaml')),
@@ -34,6 +35,7 @@ def generate_launch_description():
         Node(package='erc_path_planner', executable='navigation_guard', name='navigation_guard',
              output='screen', parameters=[params, {'use_sim_time': clock,
                  'odom_topic': LaunchConfiguration('odom_topic')}],
+             remappings=[('cmd_vel', LaunchConfiguration('guard_output'))],
              on_exit=Shutdown(reason='Navigation command guard exited')),
         Node(package='nav2_bt_navigator', executable='bt_navigator', name='bt_navigator',
              output='screen', parameters=[params, {
