@@ -3,7 +3,9 @@
 **Read this file first.** It consolidates the module's architecture, packages,
 interfaces, launch choices, dependency mocks, run commands and outstanding work.
 MarsRover1 geometry and manual recovery reviewed on `RoverNewModel`,
-13 December 2026. Earlier checkpoints below used `TestingValidation`.
+13 December 2026. EKF default (`ekf.yaml`) and RViz odometry covariance
+display defaults (`slam_visualization.rviz`) updated and re-checked on
+28 December 2026. Earlier checkpoints below used `TestingValidation`.
 SLAM implementation/evidence checkpoint: `edf9185`; standalone documentation:
 `93011f0`. Later shared-branch commits are preserved.
 
@@ -20,15 +22,15 @@ reference, not a promise that future code changes cannot make it stale.
 | Implemented | One production package; independent component launches and combined master; runtime mocks outside production; local/global RViz profiles; wheel timing, input rejection, covariance and TF fixes |
 | Passed checkpoint | Production-only build/startup without testing packages; 60 regression tests with zero skips; 8/8 local mocked input/loss/recovery contracts; Gazebo sensor interfaces; both RViz profiles rendered |
 | Passed bounded Gazebo recovery | RGB interruption stopped mapping updates while local odometry continued; mapping resumed after RGB restoration |
-| Failed: current turn consistency | Ideal fixture max position error 0.32646 m using forward + lateral acceleration; forward-only scratch profile 0.00280 m. Both passed the input contracts. This is not physical accuracy evidence. |
+| Updated: local mocked turn consistency | New `ekf.yaml` default (`imu0_config[12, 13]: false`, `imu0_relative: true`) passed 8/8 contracts with 0.00303 m max position error (`301` matched samples, `max_yaw_error_rad: 6.41e-5`), down from 0.32660 m. Still nominal synthetic consistency, not physical accuracy evidence. |
 | Failed: remaining Gazebo accuracy | Separate native-truth runs: production max local/global error 0.5840/0.5367 m; forward-only candidate 0.2548/0.2512 m. Different runs, not identical recorded-sensor replay. No accuracy pass assigned. |
 | Manual reset required | Full Mars Yard reset removed the spawned rover. Camera topics continued even while IMU and odometry stopped. [Restart manually](#manual-recovery). |
-| Failed stationary accuracy | MarsRover1 stayed still while the default EKF drifted 23.64 m during the settled eight-second test. Keep autonomous driving disabled during diagnostics. |
+| Improved: MarsRover1 EKF drift & heading | Disabling IMU linear accelerations and enabling `imu0_relative: true` resolved the parked runaway and +90° startup yaw offset. Native Gazebo spot-check after ~2.25 m climb + turn showed 0.201 m XY / +1.1° yaw error vs raw `/odom` 0.426 m / −63.6°, and clean 29 fps RViz `/map` output. Automated multi-segment benchmark and mission accuracy tolerances remain pending. |
 | Reported integration failure | PathPlanner PP12 reports a stationary rover near its origin while EKF ends near (-1.39, 86.96) m. This is a diagnostic mismatch, not a timestamp-aligned score; not independently reproduced in this documentation change. See [PathPlanner evidence](../../PathPlanning/VALIDATION.md). |
 | Failed: optional startup/shutdown | Costmap activation without required map TF aborted on shutdown; some Gazebo servers required scoped shutdown escalation |
 | Blocked | Physical RealSense startup: prescribed image lacks `realsense2_camera`; physical sensor calibration/device checks are unavailable |
 | Untested / unvalidated | Map-surface accuracy, successful loop closure, positive real-camera landmark acceptance, full TF publisher-authority tracing, hardware, full live RViz data acceptance and mission-level accuracy |
-| Open decision | Production EKF still fuses IMU yaw, yaw rate, acceleration X **and Y**. Forward-only acceleration is a candidate, not an approved default. Do not change the mask automatically. |
+| Open decision | `ekf.yaml` now uses relative IMU yaw + yaw rate with linear accelerations X and Y disabled. Re-enabling linear accelerations requires calibrated IMU lever-arm/tilt compensation and lateral motion modelling. |
 | Missing criteria/tooling | Agree trajectory/map acceptance bounds; isolate remaining drift/reset failures; add maintained independent-truth accuracy tooling and a coherent moving RGB-D mock if needed |
 
 Encoder + IMU fusion works while turning. The isolated concern is the lateral
@@ -197,7 +199,7 @@ not calibration. Planar `two_d_mode` does not establish measured roll/pitch.
 | --- | --- |
 | `encoder.yaml` | Radius 0.128 m; track 0.71044 m; 1024 ticks/revolution; timeout 0.5 s; max wheel speed 2 m/s; wheel disagreement threshold 0.15 m/s |
 | `slip.yaml` | IMU age/alignment 0.2 s; wheel age 0.5 s; slip hint age 0.5 s; inflation ×100; forward/yaw covariance floors 0.02/0.05; slip hold 0.4 s; angular threshold 0.35 rad/s; acceleration threshold 0.18 m/s²; gravity included |
-| `ekf.yaml` | 30 Hz; sensor timeout 0.2 s; transform timeout 0.05 s; reset-on-time-jump true; planar; wheel forward velocity/yaw rate; IMU yaw/yaw rate/acceleration X,Y; gravity removal enabled |
+| `ekf.yaml` | 30 Hz; sensor timeout 0.2 s; transform timeout 0.05 s; reset-on-time-jump true; planar; wheel forward velocity/yaw rate; relative IMU yaw and yaw rate (linear accelerations X,Y disabled); gravity removal enabled |
 | `rtabmap.yaml` | RGB-D approximate sync max interval 0.05 s; topic/sync queues 10/20; force 3DoF/2D graph; motion updates 0.1 m / 0.1 rad; depth occupancy/ray tracing; map frame `map` |
 | `costmap_params.yaml` | Optional 40×40 m inspection map, 0.05 m cells; update/publish 5/2 Hz; marking boxes-derived cloud, clearing camera rays; no static-map layer |
 | `realsense_filters.yaml` | Optional colour/depth 640×480×30, alignment/sync and point cloud; spatial/temporal filters; hole filling off; external IMU still required |

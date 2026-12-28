@@ -23,12 +23,13 @@ ekf_filter_node:
                    false, false, false]
     odom0_differential: false
 
-    # IMU Input (Orientation Yaw, Angular Z, Accelerations)
+    # IMU Input (Relative Orientation Yaw, Angular Z; linear accelerations disabled)
     imu0: /imu/data
     imu0_config: [false, false, false,
                   false, false, true,  # Yaw
                   false, false, false,
                   false, false, true,  # Angular Z
-                  true,  true,  false] # Acceleration X, Y
+                  false, false, false] # Acceleration X, Y
     imu0_differential: false
+    imu0_relative: true
     imu0_remove_gravitational_acceleration: true
