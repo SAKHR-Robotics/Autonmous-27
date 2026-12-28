@@ -14,7 +14,7 @@ bash scripts/launch_rover.sh
 1. Choose **Simulation** for the existing Gazebo teleop session on domain 174, or **Physical rover** for the USB dashboard on domain 0. Close and relaunch to switch.
 2. For physical operation, connect the Black Pill via USB-C and click **CONNECT DRIVE**. The host starts the serial Agent or borrows a matching running `rover_drive_agent`. No motor commands are needed to see feedback.
 3. Check **Supervisor · Drive OK** in the footer, **Drive live**, **STM DISARMED** and four stopped wheels under **Motors**. Check **Sensors → Drive Encoders** for ticks. Check supply voltages separately.
-4. Return to **Drive**. Speed starts at **10%** (1 RPM). Arm with the controls released. Wait for **STM ARMED** before briefly holding W with all wheels elevated. Release and verify each wheel's direction and stop. The positive RPM convention still needs confirmation on the mounted rover.
+4. Return to **Drive**. Speed starts at **10%** (20 RPM). Arm with the controls released. Wait for **STM ARMED** before briefly holding W with all wheels elevated. Release and verify each wheel's direction and stop. The positive RPM convention still needs confirmation on the mounted rover.
 5. Disarm after the check. **Space**, **Esc** or **E-STOP** latches a software stop. Resetting the latch does not arm.
 
 ### Physical controls
@@ -23,11 +23,11 @@ bash scripts/launch_rover.sh
 |---|---|
 | W / S | All four wheels forward / reverse |
 | A / D | Skid steer left / right. At rest the two sides turn in opposite directions. |
-| Speed slider | 0–100% of 10 RPM. Zero requests zero RPM and leaves the arm state unchanged. |
+| Speed slider | 0–100% of 200 RPM. Zero requests zero RPM and leaves the arm state unchanged. |
 | T / G | Increase / decrease speed by five percentage points per press with keyboard controls enabled. |
 | Leave Drive | Request disarm. Returning to Drive requires a fresh ARM action. |
 
-The speed setting applies immediately while driving. Mixed commands stay within the selected limit. Use CSV recording to capture readings during motion. The physical PS4 page monitors input only.
+The slider selects a target. Full scale matches the STM command mapping, and actual loaded speed remains unverified. Commands ramp up at 100 RPM/s and down at 400 RPM/s. Release from full scale takes about 0.5 s to command zero. Physical stopping time can differ. Reversal waits for a fresh zero RPM reading per wheel. Disarm, faults and E-STOP bypass the ramp. Mixed commands stay within the selected limit. Use CSV recording to capture readings during motion. The physical PS4 page monitors input only.
 
 **Map** and **Modules** monitor existing perception, SLAM, planning and control topics. Waypoint edits stay local. **Camera & ROS** exposes camera and telemetry settings. Reconnect to apply topic changes. The read-only observer runs separately from the drive worker and does not start autonomy, send goals or publish drive commands.
 
@@ -42,18 +42,18 @@ The [manual bridge](../../scripts/deployment/blackpill_bridge.py) runs on the GU
 | Topic | Direction at STM #1 | Payload |
 |---|---|---|
 | `/drive/arm` | Input, reliable | `std_msgs/msg/Bool` false resets, true requests ARM |
-| `/wheel_cmd` | Input, best effort | `std_msgs/msg/Float32MultiArray` FL, FR, RL, RR in RPM at about 20 Hz while armed |
-| `/wheel_state` | Output, best effort | `std_msgs/msg/Float32MultiArray` 23 fields at about 10 Hz |
+| `/wheel_cmd` | Input, best effort | `std_msgs/msg/Float32MultiArray` FL, FR, RL, RR in RPM at about 50 Hz while armed |
+| `/wheel_state` | Output, best effort | `std_msgs/msg/Float32MultiArray` 24 fields at about 10 Hz (legacy 23 accepted) |
 
-Feedback uses indices 0–3 RPM, 4–5 volts, 6–9 errors, 10–11 online, 12–13 °C, 14–17 Hall ticks, 18–21 amperes and 22 ARM acknowledgment. Motors shows measured RPM. Sensors shows RPM and ticks. Controller faults and the STM arm acknowledgment remain visible in the header.
+Feedback uses indices 0–3 RPM, 4–5 volts, 6–9 errors, 10–11 online, 12–13 °C, 14–17 Hall ticks, 18–21 amperes and 22 ARM acknowledgment and 23 peak command gap in milliseconds at the STM. The peak resets on ARM, excludes the wait for the first command and includes silence at disarm. Update the GUI, bridge and supervisor before flashing the 24-field firmware. Older firmware lacks the gap measurement. Motors shows measured RPM. Sensors shows RPM and ticks. Controller faults and the STM arm acknowledgment remain visible in the header.
 
 An operator ARM click requests false, waits for fresh disarmed feedback, then requests true once. Only hardware acknowledgment enables movement. Idle while armed sends zero RPM. Releasing the controls requests zero. The firmware allows five seconds to the first packet and disarms after 200 ms without subsequent commands. No continuous ARM heartbeat is required by this firmware.
 
 ## Bench acceptance checklist
 
 - [ ] Verify simulation starts without requesting a hardware Agent. Verify missing USB, an incompatible Agent or conflicting publishers cannot enable drive.
-- [ ] Verify the GUI starts disarmed, accepts 23-field feedback and shows measured RPM independently of the speed limit. Confirm KEY and rejected ARM leave controls inhibited.
-- [ ] Confirm each wheel’s mapping, direction and release on the elevated rover before ground operation. Holding a nonzero command for 2.5 seconds requests a disarm. This software limit does not guarantee a physical stop within three seconds.
+- [ ] Verify the GUI starts disarmed, accepts both feedback formats and shows measured RPM independently of the speed limit. Confirm KEY and rejected ARM leave controls inhibited.
+- [ ] Confirm each wheel’s mapping, direction and release on the elevated rover before ground operation. Check continued motion beyond 2.5 seconds while held, zero feedback before reversal and the STM peak gap against the 200 ms watchdog.
 - [ ] Verify leaving Drive, focus loss, invalid feedback, lost Agent, stale UI or feedback (300 ms), E-STOP and reconnect require a new ARM action. Confirm actual time to rest using the [system test guide](../../../../SYSTEM_TEST_GUIDE.md).
 - [ ] Keep ground operation pending independent stopping checks, measured geometry, verified steering, direction and operating limits.
 

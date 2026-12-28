@@ -21,7 +21,7 @@ Use `bash scripts/launch_supervisor.sh physical` or `bash scripts/launch_supervi
 
 The node publishes reliable `std_msgs/msg/String` JSON on `/supervisor/state` at 10 Hz and logs changes. A listener can run `ROS_DOMAIN_ID=0 ros2 topic echo /supervisor/state --once --field data` in a sourced ROS terminal. Treat missing or expired status as unknown. No status field grants permission to move.
 
-- `boards.drive` tracks the single expected `/blackpill` publisher, 23 finite values, ARM acknowledgment, both controller links, per-wheel faults and zero measured RPM. The 300 ms expiry uses monotonic receipt time. Missing ARM information means unknown.
+- `boards.drive` tracks the single expected `/blackpill` publisher, 23 finite values plus an optional nonnegative STM peak command gap in ms, ARM acknowledgment, both controller links, per-wheel faults and zero measured RPM. The 300 ms expiry uses monotonic receipt time. Missing ARM information means unknown.
 - `graph_issues` reports missing or competing command endpoints. The observer queries graph metadata only for `/drive/arm` and `/wheel_cmd`. Subscribing to either would break the bridge's ownership check.
 - `drive_link_ok` combines valid, fresh drive feedback and the expected endpoints. It cannot verify a physical stop, operator heartbeat, battery safety or USB identity.
 

@@ -30,12 +30,12 @@ def load_boards(path):
         if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout <= 0:
             raise ValueError(f"{name}: timeout_s must be positive and finite")
     if boards["drive"]["type"] != "std_msgs/msg/Float32MultiArray":
-        raise ValueError("Drive must use the 23-field Float32MultiArray contract")
+        raise ValueError("Drive must use the 23- or 24-field Float32MultiArray contract")
     return boards
 
 
 def drive_feedback(data):
-    if (len(data) != 23 or not all(map(math.isfinite, data))
+    if (len(data) not in (23, 24) or (len(data) == 24 and data[23] < 0) or not all(map(math.isfinite, data))
             or any(data[i] not in (0, 1) for i in (10, 11, 22))):
         return {"status": "invalid", "armed": None}
     faults = []

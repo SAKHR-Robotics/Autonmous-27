@@ -10,10 +10,20 @@ import time
 from rclpy.qos import QoSProfile, ReliabilityPolicy
 from std_msgs.msg import Bool, Float32MultiArray
 
-MAX_RPM = 10
+MAX_RPM = 200  # STM hover.c maps 200 RPM to full scale.
 ZERO = (0.0,) * 4
 STALE = 0.30
-MAX_HOLD = 2.5
+SEND_PERIOD = .020
+ACCEL_RPM_S = 100.
+DECEL_RPM_S = 400.
+
+
+def ramp(current, requested, dt):
+    rate = DECEL_RPM_S if abs(requested) < abs(current) else ACCEL_RPM_S
+    step = rate * dt
+    if abs(requested - current) <= step:
+        return requested
+    return current + math.copysign(step, requested - current)
 
 
 class BlackPillBridge:
@@ -29,14 +39,15 @@ class BlackPillBridge:
         self.received = -math.inf
         self.phase = 'idle'
         self.last_send = -math.inf
-        self.started = None
+        self.next_send = math.inf
         self.message = 'Ready for operator'
         self.target = ZERO
         self.last_report = -math.inf
 
     def receive(self, msg):
         d = tuple(msg.data)
-        if len(d) != 23 or not all(map(math.isfinite, d)) or d[22] not in (0, 1):
+        if (len(d) not in (23, 24) or not all(map(math.isfinite, d))
+                or d[22] not in (0, 1) or (len(d) == 24 and d[23] < 0)):
             self.data = None
             return
         self.data = d
@@ -60,10 +71,21 @@ class BlackPillBridge:
     def stop(self, reason='Disarmed'):
         self.phase = 'idle'
         self.message = reason
-        self.started = None
+        self.next_send = math.inf
         self.target = ZERO
         self.arm.publish(Bool(data=False))
         self.speed.publish(Float32MultiArray(data=list(ZERO)))
+
+    def wheel_target(self, i, requested, dt):
+        current = self.target[i]
+        if current:
+            self.direction[i] = current
+        elif self.received > self.zero_since[i] and self.data[i] == 0:
+            self.direction[i] = 0.
+        # Keep sending zero until a new wheel sample confirms the stop.
+        if self.direction[i] * requested < 0 or (not current and self.data[i] * requested < 0):
+            requested = 0.
+        return ramp(current, requested, dt)
 
     def tick(self, request, target, updated):
         now = time.monotonic()
@@ -102,18 +124,26 @@ class BlackPillBridge:
                 self.phase = 'live'
                 self.message = 'Armed'
                 self.last_send = -math.inf
+                self.next_send = now
+                self.direction = list(ZERO)
+                self.zero_since = [now] * 4
         elif not self.data[22]:
             self.stop('Black Pill disarmed')
         elif len(target) != 4 or not all(math.isfinite(v) and abs(v) <= MAX_RPM for v in target):
             self.stop('Invalid target')
-        elif now - self.last_send >= .05 or (not any(target) and any(self.target)):
-            self.started = (self.started or now) if any(target) else None
-            if self.started is not None and now - self.started >= MAX_HOLD:
-                self.stop('Bench hold limit reached')
-            else:
-                self.target = target
-                self.speed.publish(Float32MultiArray(data=list(target)))
-                self.last_send = now
+        elif now >= self.next_send:
+            # Limit the step after a stalled worker. Never replay missed commands.
+            dt = min(SEND_PERIOD * 2, now - self.last_send)
+            previous = self.target
+            self.target = tuple(self.wheel_target(i, rpm, dt) for i, rpm in enumerate(target))
+            self.speed.publish(Float32MultiArray(data=list(self.target)))
+            self.last_send = time.monotonic()
+            for i, old in enumerate(previous):
+                if old and not self.target[i]:
+                    self.zero_since[i] = self.last_send
+            self.next_send += SEND_PERIOD
+            if self.next_send <= self.last_send:
+                self.next_send = self.last_send + SEND_PERIOD
 
         if request is not None or now - self.last_report >= .05:
             data = self.data if now - self.received <= STALE else None
