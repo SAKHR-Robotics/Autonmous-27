@@ -1,17 +1,21 @@
 # Rover supervisor specification
 
-## Stage 0 · optional observer
+## Stage 0 · automatic observer
 
-The [supervisor node](../rover_supervisor/node.py) runs alongside [FastDeploy](../../Control/docs/FastDeploy.md). The GUI still owns manual drive. The observer can be started and stopped independently. It has no motor output, USB device, Docker socket or control authority.
+Start the GUI with `bash scripts/launch_rover.sh` and choose **Physical rover** or **Simulation**. The [GUI session](../rover_supervisor/gui_session.py) opens inside the existing container on the selected domain. It listens to `/supervisor/state` independently of the drive and camera links. After one second of discovery with no publisher it starts the [supervisor node](../rover_supervisor/node.py). If a publisher is already present, the GUI follows its status and flags conflicting or incompatible reports.
 
 ### Physical session
 
-1. Start the GUI as usual with `bash scripts/launch_rover.sh`. Choose **Physical rover** and keep it disarmed.
-2. In another laptop terminal in `Autonmous_Ws`, run `bash scripts/launch_supervisor.sh physical`.
-3. Click **CONNECT DRIVE**. Watch the supervisor terminal for a status change. With valid feedback and the expected ROS endpoints, look for `drive_link_ok: true`, `armed: false` and `stationary: true`.
-4. Disconnect while disarmed. Feedback should expire and the link should report unavailable. Stop the observer with Ctrl+C.
+1. Choose **Physical rover**. The footer should show **Supervisor · Starting** and then **Waiting for drive** on domain 0.
+2. Click **CONNECT DRIVE** and stay disarmed. Expect **Drive OK** once feedback and command endpoints are valid.
+3. Hover over the badge or open **Sensors → ROS Diagnostics** for board health, measured motion, ARM acknowledgment and endpoint warnings.
+4. Disconnect while disarmed. The supervisor keeps listening for a reconnect. Closing the dashboard stops the GUI-owned session and leaves an external supervisor running.
 
-The launcher uses the existing Jazzy GUI image on domain 0. It mounts only the Supervisor source directory and needs no rebuild. For a sourced development workspace, the equivalent installed node is `ros2 run rover_supervisor supervisor --ros-args -p environment:=physical` after `colcon build --symlink-install --packages-select rover_supervisor` and sourcing the overlay.
+**No status** means no initial report in six seconds or a gap of 1.5 seconds after reception. **Offline** indicates the session process exited. The existing manual controls and startup of the USB Agent are independent of this observer. See [FastDeploy](../../Control/docs/FastDeploy.md).
+
+### Standalone operation
+
+Use `bash scripts/launch_supervisor.sh physical` or `bash scripts/launch_supervisor.sh simulation` for independent diagnostics without a dashboard. Starting a second supervisor while the dashboard already owns one can cause a conflict. For a sourced development workspace, use `ros2 run rover_supervisor supervisor --ros-args -p environment:=physical` after `colcon build --symlink-install --packages-select rover_supervisor` and sourcing the overlay.
 
 ### Status contract
 
@@ -29,7 +33,7 @@ The registry describes expectations. The observer detects client traffic, not th
 
 ### Simulation preview
 
-Run `bash scripts/launch_supervisor.sh simulation` on the laptop. This uses domain 174, opens no hardware subscriptions and observes `/cmd_vel_manual` by default. In a sourced ROS terminal, change the observed source with
+Choose **Simulation** in the launcher. The supervisor uses domain 174, opens no hardware subscriptions and observes `/cmd_vel_manual` by default. In a sourced ROS terminal, change the observed source with
 
 ```bash
 ROS_DOMAIN_ID=174 ros2 service call /supervisor/preview_auto std_srvs/srv/SetBool "{data: true}"

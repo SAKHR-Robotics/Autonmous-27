@@ -1,6 +1,6 @@
 # FastDeploy — laptop manual drive
 
-Use the existing Jazzy GUI image with **Simulation** or **Physical rover**. Physical is a bench session for the four drive wheels. No mock, Nav2, steering, drill or supervisor runs in this path. The operator reported all four motors turning from the GUI. Direction and stopping checks remain separate.
+Use the existing Jazzy GUI image with **Simulation** or **Physical rover**. Physical is a bench session for the four drive wheels. The [read-only supervisor](../../Supervisor/doc/README.md) starts automatically. No mock, Nav2, steering or drill runs in this path. The operator reported all four motors turning from the GUI. Direction and stopping checks remain separate.
 
 ## Start a session
 
@@ -13,7 +13,7 @@ bash scripts/launch_rover.sh
 
 1. Choose **Simulation** for the existing Gazebo teleop session on domain 174, or **Physical rover** for the USB dashboard on domain 0. Close and relaunch to switch.
 2. For physical operation, connect the Black Pill via USB-C and click **CONNECT DRIVE**. The host starts the serial Agent or borrows a matching running `rover_drive_agent`. No motor commands are needed to see feedback.
-3. Check **Drive live**, **STM DISARMED** and four stopped wheels under **Motors**. Check **Sensors → Drive Encoders** for ticks. Check supply voltages separately.
+3. Check **Supervisor · Drive OK** in the footer, **Drive live**, **STM DISARMED** and four stopped wheels under **Motors**. Check **Sensors → Drive Encoders** for ticks. Check supply voltages separately.
 4. Return to **Drive**. Speed starts at **10%** (1 RPM). Arm with the controls released. Wait for **STM ARMED** before briefly holding W with all wheels elevated. Release and verify each wheel's direction and stop. The positive RPM convention still needs confirmation on the mounted rover.
 5. Disarm after the check. **Space**, **Esc** or **E-STOP** latches a software stop. Resetting the latch does not arm.
 
@@ -59,4 +59,4 @@ An operator ARM click requests false, waits for fresh disarmed feedback, then re
 
 ## Next boards and supervisor
 
-Follow the [hardware pin map](../../../../HardWare/planning/master_pinouts_and_interfaces.md). Add STM #3 for BNO055 and STM #2 for steering with independent USB identities, Agent names and node names. The drill stays on STM #1. Move authorization into the [planned supervisor](../../Supervisor/doc/README.md) before sharing control with navigation. Keep one writer for the STM drive topics.
+Follow the [hardware pin map](../../../../HardWare/planning/master_pinouts_and_interfaces.md). Add STM #3 for BNO055 and STM #2 for steering with independent USB identities, Agent names and node names. The drill stays on STM #1. Move authorization into the [supervisor](../../Supervisor/doc/README.md) before sharing control with navigation. Keep one writer for the STM drive topics.
