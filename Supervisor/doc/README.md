@@ -4,7 +4,7 @@
 
 ## Handoff from the laptop bench
 
-The current physical GUI owns a single [manual bridge](../../Control/scripts/blackpill_bridge.py) on its ROS worker thread. The host starts the drive Agent on demand. Keep this boundary when migrating to the Jetson. Replace local button requests with supervisor-approved requests and a monitored operator heartbeat. The bridge remains the only publisher of `/drive/arm` and `/wheel_cmd`. Confirm authorization from `/wheel_state[22]` and require deliberate rearming after faults. Move USB management to the Jetson with separate device identities and independent readiness for drive, steering and sensors. These are future changes.
+The current physical GUI owns a single [manual bridge](../../scripts/deployment/blackpill_bridge.py) on its ROS worker thread. The host starts the drive Agent on demand. Keep this boundary when migrating to the Jetson. Replace local button requests with supervisor-approved requests and a monitored operator heartbeat. The bridge remains the only publisher of `/drive/arm` and `/wheel_cmd`. Confirm authorization from `/wheel_state[22]` and require deliberate rearming after faults. Move USB management to the Jetson with separate device identities and independent readiness for drive, steering and sensors. These are future changes.
 
 ## Ownership and deployment boundary
 

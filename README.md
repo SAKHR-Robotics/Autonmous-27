@@ -12,10 +12,10 @@ From this repository use `bash scripts/run_docker.sh` to enter the Jazzy environ
 cd /workspace
 colcon build --symlink-install
 source install/setup.bash
-ROS_DOMAIN_ID=93 scripts/launch_system.sh perception
+ROS_DOMAIN_ID=93 scripts/simulation/launch_system.sh perception
 ```
 
-Choose an unused domain. Stop with Ctrl+C before changing profiles. Run `scripts/launch_system.sh --help` for options.
+Choose an unused domain. Stop with Ctrl+C before changing profiles. Run `scripts/simulation/launch_system.sh --help` for options.
 
 ## Data flow
 

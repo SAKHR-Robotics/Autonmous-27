@@ -26,7 +26,7 @@ fi
 if [[ "${1:-}" == --select ]]; then
     # The chooser runs in the Jazzy image. Exit 42 requests the existing simulation session.
     result=0
-    ROVER_ROS_DOMAIN_ID=0 python3 "$CONTROL_DIR/../scripts/drive_session.py" \
+    ROVER_ROS_DOMAIN_ID=0 python3 "$CONTROL_DIR/../scripts/deployment/drive_session.py" \
         "$DOCKER_DIR/compose.gui.yaml" || result=$?
     if [[ "$result" != 42 ]]; then exit "$result"; fi
     export ROVER_ROS_DOMAIN_ID=174 ROVER_GUI_PROFILE=gazebo-teleop

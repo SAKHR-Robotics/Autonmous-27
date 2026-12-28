@@ -73,7 +73,7 @@ def main(compose):
             '--name', 'sakhr_rover_session', '-v', f'{folder}:/run/sakhr:ro',
             '-e', 'FASTDDS_BUILTIN_TRANSPORTS=UDPv4', 'gui_teleop',
             'bash', '-c', 'source /opt/ros/jazzy/setup.bash && '
-            'export PYTHONPATH="/workspace/Control/scripts:$PYTHONPATH" && '
+            'export PYTHONPATH="/workspace/scripts/deployment:$PYTHONPATH" && '
             'exec /usr/bin/python3 /gui/control_station.py --select-environment'])
         try:
             while gui.poll() is None:

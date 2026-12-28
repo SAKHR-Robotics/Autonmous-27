@@ -51,6 +51,6 @@ bldclean() {
 alias sros='source /opt/ros/jazzy/setup.bash && if [ -f /root/ros_build/install/setup.bash ]; then source /root/ros_build/install/setup.bash; elif [ -f /workspace/install/setup.bash ]; then source /workspace/install/setup.bash; fi && echo "✅ ROS 2 Jazzy and Workspace sourced!"'
 
 # Quick Launch Shortcuts
-alias sim='bash /workspace/scripts/launch_world_and_rover.sh'
+alias sim='bash /workspace/scripts/simulation/launch_world_and_rover.sh'
 alias rviz='ros2 launch my_robot_description rviz_only.launch.py'
 alias teleop='ros2 run teleop_twist_keyboard teleop_twist_keyboard'
