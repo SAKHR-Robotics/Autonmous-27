@@ -1,6 +1,45 @@
 # Rover supervisor specification
 
-**Proposed integrated system.** First manual deployment can proceed independently under [FastDeploy](../../Control/docs/FastDeploy.md). The supervisor becomes necessary when manual and autonomous driving must share a running system. This document defines the later design. It does not change the embedded team's first-drive contract.
+## Stage 0 · optional observer
+
+The [supervisor node](../rover_supervisor/node.py) runs alongside [FastDeploy](../../Control/docs/FastDeploy.md). The GUI still owns manual drive. The observer can be started and stopped independently. It has no motor output, USB device, Docker socket or control authority.
+
+### Physical session
+
+1. Start the GUI as usual with `bash scripts/launch_rover.sh`. Choose **Physical rover** and keep it disarmed.
+2. In another laptop terminal in `Autonmous_Ws`, run `bash scripts/launch_supervisor.sh physical`.
+3. Click **CONNECT DRIVE**. Watch the supervisor terminal for a status change. With valid feedback and the expected ROS endpoints, look for `drive_link_ok: true`, `armed: false` and `stationary: true`.
+4. Disconnect while disarmed. Feedback should expire and the link should report unavailable. Stop the observer with Ctrl+C.
+
+The launcher uses the existing Jazzy GUI image on domain 0. It mounts only the Supervisor source directory and needs no rebuild. For a sourced development workspace, the equivalent installed node is `ros2 run rover_supervisor supervisor --ros-args -p environment:=physical` after `colcon build --symlink-install --packages-select rover_supervisor` and sourcing the overlay.
+
+### Status contract
+
+The node publishes reliable `std_msgs/msg/String` JSON on `/supervisor/state` at 10 Hz and logs changes. A listener can run `ROS_DOMAIN_ID=0 ros2 topic echo /supervisor/state --once --field data` in a sourced ROS terminal. Treat missing or expired status as unknown. No status field grants permission to move.
+
+- `boards.drive` tracks the single expected `/blackpill` publisher, 23 finite values, ARM acknowledgment, both controller links, per-wheel faults and zero measured RPM. The 300 ms expiry uses monotonic receipt time. Missing ARM information means unknown.
+- `graph_issues` reports missing or competing command endpoints. The observer queries graph metadata only for `/drive/arm` and `/wheel_cmd`. Subscribing to either would break the bridge's ownership check.
+- `drive_link_ok` combines valid, fresh drive feedback and the expected endpoints. It cannot verify a physical stop, operator heartbeat, battery safety or USB identity.
+
+### Adding a board
+
+Edit [boards.json](../rover_supervisor/boards.json) after the embedded team confirms each interface. Drive is STM #1. Steering (STM #2) and sensors (STM #3) start disabled. Give each board a unique expected Agent name, absolute client node name and dedicated feedback topic. Supply the ROS message type and a positive timeout in seconds, then enable that entry and restart the observer. The message package must be installed in the image.
+
+The registry describes expectations. The observer detects client traffic, not the USB cable or Agent process itself. Extra boards report freshness independently and cannot block today's manual path. Each future host-managed Agent needs its own stable USB by-id mapping. The existing drive session still starts and stops only its own Agent.
+
+### Simulation preview
+
+Run `bash scripts/launch_supervisor.sh simulation` on the laptop. This uses domain 174, opens no hardware subscriptions and observes `/cmd_vel_manual` by default. In a sourced ROS terminal, change the observed source with
+
+```bash
+ROS_DOMAIN_ID=174 ros2 service call /supervisor/preview_auto std_srvs/srv/SetBool "{data: true}"
+```
+
+Use `false` to return to manual observation. Switching clears the previous sample. The preview waits for a fresh selected input, reports conflicts or expiry, and never falls back. Autonomous preview expects the future guarded `/cmd_vel_auto` stream. The raw Nav2 `/cmd_vel_nav` stream does not qualify. An offline autonomous source is expected in standalone Gazebo. The service changes only the observer and leaves the simulation guard in charge.
+
+## Next stages · proposed control authority
+
+First validate source selection in simulation. Then implement the heartbeat, stop latch, disarmed handover and lifecycle checks below before replacing any existing command owner. All `/control/*` interfaces below are proposals.
 
 ## Handoff from the laptop bench
 
@@ -29,7 +68,7 @@ flowchart LR
 
 Select the environment at startup. Simulation uses Gazebo time, simulated sensors and no motor USB access. Preview also computes wheel targets on an isolated preview topic. Hardware uses wall time, real measurements and dedicated USB CDC Agents. STM #1 handles drive, STM #2 steering and STM #3 sensors. Steering and drill control are outside the first drive.
 
-**Open interface conflicts.** FastDeploy uses a manual guard, body Twist plus separate enable, mixing on STM #1 and direct joint/status feedback. The integrated proposal uses supervisor arbitration, wheel targets computed on the Jetson with enable in the command, and a feedback adapter. Decide the firmware contract before implementing a second path. Never run both authorities on the same drive output.
+**Current drive contract.** FastDeploy uses explicit ARM, four signed RPM targets and acknowledged feedback. The integrated proposal below still needs an adapter for that contract. Never run two authorities on the same drive output.
 
 ## Responsibilities by delivery stage
 

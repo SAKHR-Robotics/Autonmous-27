@@ -1,0 +1,26 @@
+{
+  "drive": {
+    "enabled": true,
+    "agent": "rover_drive_agent",
+    "client": "/blackpill",
+    "topic": "/wheel_state",
+    "type": "std_msgs/msg/Float32MultiArray",
+    "timeout_s": 0.30
+  },
+  "steering": {
+    "enabled": false,
+    "agent": "rover_steering_agent",
+    "client": null,
+    "topic": null,
+    "type": null,
+    "timeout_s": null
+  },
+  "sensors": {
+    "enabled": false,
+    "agent": "rover_sensors_agent",
+    "client": null,
+    "topic": null,
+    "type": null,
+    "timeout_s": null
+  }
+}

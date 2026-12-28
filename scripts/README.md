@@ -11,6 +11,8 @@ Run host commands from Autonmous_Ws. Use one development container and one owner
 
 Run `bash scripts/launch_rover.sh` on the host for the [Gazebo or physical drive selector](../Control/docs/FastDeploy.md). Physical Connect manages the drive Agent. No separate development shell is required.
 
+Optionally run `bash scripts/launch_supervisor.sh physical` or `bash scripts/launch_supervisor.sh simulation` in another host terminal. The [observer](../Supervisor/doc/README.md) reports feedback or previews source selection without taking drive control.
+
 ## Deployment · laptop USB
 
 The shared launcher calls both components automatically. Leave them under the GUI's control.
