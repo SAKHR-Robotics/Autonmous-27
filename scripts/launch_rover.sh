@@ -1,9 +1,28 @@
 #!/usr/bin/env bash
-# Desktop entry point. The operator chooses a fixed backend before ROS starts.
+# Desktop selector and shortcuts. Keep the old --rover shortcut.
 set -eu
-if ! command -v docker >/dev/null 2>&1; then
-    echo "Run bash scripts/launch_rover.sh on the desktop host with Docker installed, outside the development container." >&2
-    exit 2
-fi
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-exec bash "$root/Control/scripts/run_gui_docker.sh" --select
+scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${1:-}" in
+    simulation) shift; exec "$scripts/simulation/start.sh" "$@" ;;
+    physical) shift; exec "$scripts/deployment/start.sh" "$@" ;;
+    ""|--rover)
+        source "$scripts/common/desktop.sh"
+        result=0
+        ROVER_ROS_DOMAIN_ID=0 python3 "$scripts/deployment/drive_session.py" \
+            "$DOCKER_DIR/compose.gui.yaml" || result=$?
+        # The selector exits with 43 after choosing Gazebo, releasing the USB socket.
+        if [[ "$result" == 43 ]]; then
+            exec "$scripts/simulation/start.sh"
+        fi
+        exit "$result"
+        ;;
+    -h|--help) ;;
+    *) echo "Unknown mode: $1" >&2; exit 2 ;;
+esac
+cat <<'HELP'
+Usage: scripts/launch_rover.sh [simulation|physical]
+  no arguments              Open the desktop selector
+  simulation [--world FILE] Start supervised Gazebo on domain 175
+  physical [manual|monitor] Start local USB control disarmed on domain 0
+                            Monitor adds mapping and Nav2 preview only
+HELP

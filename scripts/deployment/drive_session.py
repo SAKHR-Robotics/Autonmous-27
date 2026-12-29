@@ -63,7 +63,8 @@ def serve_connection(client, gui):
             subprocess.run(['docker', 'stop', '--time', '2', owned], check=False)
 
 
-def main(compose):
+def main(compose, mode=None):
+    gui_args = ['--select-environment'] if mode is None else ['--physical-mode', mode]
     with tempfile.TemporaryDirectory(prefix='sakhr-') as folder, socket.socket(socket.AF_UNIX) as server:
         server.bind(folder + '/drive.sock')
         server.listen(1)
@@ -74,7 +75,7 @@ def main(compose):
             '-e', 'FASTDDS_BUILTIN_TRANSPORTS=UDPv4', 'gui_teleop',
             'bash', '-c', 'source /opt/ros/jazzy/setup.bash && '
             'export PYTHONPATH="/workspace/scripts/deployment:$PYTHONPATH" && '
-            'exec /usr/bin/python3 /gui/control_station.py --select-environment'])
+            'exec /usr/bin/python3 /gui/control_station.py "$@"', 'rover-gui', *gui_args])
         try:
             while gui.poll() is None:
                 try:
@@ -91,4 +92,4 @@ def main(compose):
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1]))
+    sys.exit(main(*sys.argv[1:]))

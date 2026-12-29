@@ -1,6 +1,14 @@
 # Rover launchers
 
-From the laptop desktop in Autonmous_Ws, run `bash scripts/launch_rover.sh`. The old `launch_new_gui.sh` shortcut forwards to the same selector. No development shell is required. Close the dashboard and relaunch to change modes.
+From the laptop desktop in Autonmous_Ws, run `bash scripts/launch_rover.sh` for the selector or use a direct command below. The old `launch_new_gui.sh` shortcut still opens the selector. Close the dashboard and relaunch to change modes.
+
+| Desktop command | Equivalent direct script |
+|---|---|
+| `./scripts/launch_rover.sh simulation` | `./scripts/simulation/start.sh` |
+| `./scripts/launch_rover.sh physical manual` | `./scripts/deployment/start.sh manual` |
+| `./scripts/launch_rover.sh physical monitor` | `./scripts/deployment/start.sh monitor` |
+
+Both physical commands use the laptop USB port and connect automatically. They require the sibling GUI checkout with `--physical-mode` support. Follow the [bench procedure](../Control/docs/FastDeploy.md) before connecting. The selector calls monitoring “Physical rover · Autonomous”.
 
 | Mode | Automatic startup |
 |---|---|
@@ -12,9 +20,22 @@ Competition runs on the laptop with wall time. It builds and starts wheel odomet
 
 For individual development launchers, use `bash scripts/run_docker.sh` on the host, then `bld` and `sros` in /workspace. Use `bash scripts/enter_docker.sh` for additional shells. Avoid starting duplicates of managed modules.
 
+## Shared ROS 2 code
+
+Supervised Gazebo and physical monitoring use the same [package list](common/build_overlay.sh) and [autonomy launch](common/autonomy.launch.py). Change shared algorithms in SLAM, Perception and PathPlanning once. Each container builds a private overlay. Only Gazebo builds the world and simulated rover packages.
+
+| Setting | Supervised Gazebo | Physical monitor |
+|---|---|---|
+| Clock and domain | Simulation, 175 | Wall time, 0 |
+| Odometry | Gazebo `/odom` | Wheel feedback → `/wheel/odom_raw` |
+| Navigation output | `/cmd_vel_auto` to simulation supervisor | `/competition/velocity_preview` |
+| Motor control | Simulation supervisor | Manual USB bridge |
+
+The shared launch also works as the entry point for a prebuilt ROS overlay without a desktop. From Autonmous_Ws in a sourced environment, use `ROS_DOMAIN_ID=0 ros2 launch ./scripts/deployment/competition.launch.py` for monitoring alone. This requires live sensor inputs and starts no GUI, USB agent or motor bridge. Do not start it alongside the managed monitor session.
+
 ## Deployment · laptop USB
 
-The shared launcher calls both components automatically. Leave them under the GUI's control.
+Both physical modes use these components automatically.
 
 | File | Responsibility |
 |---|---|
@@ -41,6 +62,6 @@ The combined launcher replaces launch_sim, separate world and spawn wrappers, an
 
 Simulation uses Gazebo time and simulated sensors. A module's `prod` flag selects its live pipeline and does not deploy hardware. The validation profiles are independent of the proposed supervisor.
 
-First physical deployment follows [FastDeploy](../Control/docs/FastDeploy.md). The Jetson needs wall time, hardware drivers, USB CDC Agents and one manual command authority. Exclude Gazebo and Nav2. Connect the laptop GUI to the Jetson on the same ROS domain. There is no production launcher yet.
+The Jetson deployment still needs an ARM64 environment, hardware drivers, onboard USB agent and bridge management, a physical motion supervisor and a remote GUI connection. The desktop scripts do not deploy to the Jetson.
 
 Runtime mode selection and lifecycle control are available in supervised simulation. See the [GUI guide](../../../GUI/README.md).

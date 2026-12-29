@@ -5,7 +5,7 @@ import sys
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess, GroupAction,
+from launch.actions import (DeclareLaunchArgument, EmitEvent, ExecuteProcess,
                             IncludeLaunchDescription, OpaqueFunction, RegisterEventHandler)
 from launch.event_handlers import OnProcessExit
 from launch.events import Shutdown
@@ -40,16 +40,10 @@ def setup(context):
         guard = ExecuteProcess(cmd=[sys.executable, '-m', 'rover_supervisor.simulation',
                                     '--ros-args', '-p', 'use_sim_time:=true'],
                                cwd=os.path.join(ws_root, 'Supervisor'), output='screen')
-        for package, filename, args in (
-            ('rover_slam', 'slam_bringup.launch.py', {'launch_encoder': 'false', 'odom_topic': '/odom'}),
-            ('terrain_geometry', 'terrain.launch.py', {'terrain_profile': 'mars_rover1'}),
-            ('erc_path_planner', 'path_planning.launch.py',
-             {'autostart': 'false', 'guard_output': '/cmd_vel_auto', 'use_slam': 'true'}),
-        ):
-            path = os.path.join(get_package_share_directory(package), 'launch', filename)
-            stack.append(GroupAction(actions=[IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(path),
-                launch_arguments={'use_sim_time': 'true', **args}.items())]))
+        shared = os.path.join(ws_root, 'scripts', 'common', 'autonomy.launch.py')
+        stack.append(IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(shared),
+            launch_arguments={'rover_environment': 'simulation'}.items()))
     else:
         guard = ExecuteProcess(cmd=[sys.executable, os.path.join(control, 'scripts', 'teleop_guard.py')],
                                output='screen')

@@ -25,21 +25,4 @@ services:
       - /dev/dri:/dev/dri
     working_dir: /tmp/gui_ws
     init: true
-    command:
-      - bash
-      - -lc
-      - >-
-        source /opt/ros/jazzy/setup.bash &&
-        extras=() &&
-        if [[ "$${ROVER_GUI_PROFILE}" == supervised-sim ]]; then
-          extras=(/workspace/SLAM/rover_slam /workspace/Perception/terrain_geometry
-          /workspace/Perception/terrain_geometry_msgs /workspace/PathPlanning/erc_path_planner);
-        fi &&
-        colcon --log-base /tmp/gui_ws/log build
-        --base-paths /workspace/Rover/my_robot_description /workspace/worlds "$${extras[@]}"
-        --build-base /tmp/gui_ws/build --install-base /tmp/gui_ws/install
-        --symlink-install --cmake-args -DBUILD_TESTING=OFF &&
-        source /tmp/gui_ws/install/setup.bash &&
-        exec bash /workspace/Control/scripts/run_gui_teleop.sh
-        gui_dir:=/gui gui_python:=/usr/bin/python3
-        "world:=$${ROVER_WORLD}" "gui_profile:=$${ROVER_GUI_PROFILE}"
+    command: ["bash", "/workspace/scripts/simulation/gui_session.sh"]

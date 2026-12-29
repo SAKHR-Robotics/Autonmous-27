@@ -4,6 +4,10 @@
 
 [Launchers](scripts/README.md) · [Supervisor proposal](Supervisor/doc/README.md) · [First manual deployment](Control/docs/FastDeploy.md)
 
+## Desktop launchers
+
+Run `./scripts/launch_rover.sh` for the selector. Use `./scripts/launch_rover.sh simulation` for supervised Gazebo or `./scripts/launch_rover.sh physical monitor` for local USB control with navigation preview. See the [launcher guide](scripts/README.md) for the shared ROS 2 pipeline and bench setup.
+
 ## First run
 
 From this repository use `bash scripts/run_docker.sh` to enter the Jazzy environment. In the container run
