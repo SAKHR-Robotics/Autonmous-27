@@ -1,19 +1,16 @@
 # Rover launchers
 
-Run host commands from Autonmous_Ws. Use one development container and one owner per module.
+From the laptop desktop in Autonmous_Ws, run `bash scripts/launch_rover.sh`. The old `launch_new_gui.sh` shortcut forwards to the same selector. No development shell is required. Close the dashboard and relaunch to change modes.
 
-1. On the host run `bash scripts/run_docker.sh`.
-2. Inside the container run `cd /workspace`, then `bld` and `sros` to build and source the overlay.
-3. Start the GUI with `bash scripts/launch_new_gui.sh --rover` or run a launcher below.
-4. For another terminal run `bash scripts/enter_docker.sh` on the host and `sros` inside it.
+| Mode | Automatic startup |
+|---|---|
+| Physical rover · Manual | Domain 0, USB micro-ROS Agent, physical observer, drive and drill bridge. Starts disarmed on Drive. |
+| Physical rover · Autonomous | Domain 0, same physical session plus [competition modules](deployment/competition.launch.py). Opens Mission map with local waypoints and manual motor control. |
+| Simulation · Gazebo | Domain 175, [supervised simulation](../Supervisor/doc/README.md), manual and autonomous operation. No USB session. |
 
-## Desktop manual drive
+Competition runs on the laptop with wall time. It builds and starts wheel odometry, slip detection, EKF, RTAB-Map, terrain perception, obstacle bridging and Nav2. Provide live IMU, RGB-D, camera calibration, point cloud and sensor transforms on domain 0. Confirm the [estimated wheel resolution](deployment/blackpill_encoder.yaml) before relying on distance. Nav2 starts inactive and its output is isolated on `/competition/velocity_preview`. The physical supervisor is read-only. Physical mission execution still requires a hardware motion supervisor and commissioning.
 
-Run `bash scripts/launch_rover.sh` on the host for the [Gazebo or physical drive selector](../Control/docs/FastDeploy.md). Physical Connect manages the drive Agent. No separate development shell is required.
-
-Choose **Simulation · Manual + Autonomous** for the [supervised Gazebo stack](../Supervisor/doc/README.md) on domain 175. It starts the command selector, mapping, terrain perception and lifecycle-managed Nav2 together. Do not start a second guard or planning stack.
-
-The standalone Gazebo and physical choices start a read-only supervisor automatically. See its badge in the footer or open **Sensors → ROS Diagnostics**. Use `bash scripts/launch_supervisor.sh physical` or `bash scripts/launch_supervisor.sh simulation` only for standalone monitoring.
+For individual development launchers, use `bash scripts/run_docker.sh` on the host, then `bld` and `sros` in /workspace. Use `bash scripts/enter_docker.sh` for additional shells. Avoid starting duplicates of managed modules.
 
 ## Deployment · laptop USB
 

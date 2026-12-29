@@ -2,7 +2,7 @@
 
 ## Supervised Gazebo operation
 
-From Autonmous_Ws run `bash scripts/launch_rover.sh` and choose **Simulation · Manual + Autonomous**. To skip the selector run `bash Control/scripts/run_gui_docker.sh --profile supervised-sim`. This session uses domain 175, Gazebo time and the locked steering model. The desktop starts SLAM, terrain perception, the obstacle bridge, Nav2 with autostart disabled, the [simulation supervisor](../rover_supervisor/simulation.py) and the GUI. It opens no STM connections. The old manual simulator on 174 and USB on 0 still use the observer described below.
+From Autonmous_Ws run `bash scripts/launch_rover.sh` and choose **Simulation · Gazebo**. To skip the selector run `bash Control/scripts/run_gui_docker.sh --profile supervised-sim`. This session uses domain 175, Gazebo time and the locked steering model. The desktop starts SLAM, terrain perception, the obstacle bridge, Nav2 with autostart disabled, the [simulation supervisor](../rover_supervisor/simulation.py) and the GUI. It opens no STM connections. The old manual simulator on 174 and USB on 0 still use the observer described below.
 
 1. Wait for **DISARMED** and an enabled ARM button. The status line explains missing inputs.
 2. Select **Manual** and arm with controls released. Use the Drive tab. Leaving Drive clears manual input.
@@ -24,12 +24,12 @@ This profile uses local same-host time and an ordered request topic. The propose
 
 ## Stage 0 · automatic observer
 
-Start the GUI with `bash scripts/launch_rover.sh` and choose **Physical rover** or **Simulation**. The [GUI session](../rover_supervisor/gui_session.py) opens inside the existing container on the selected domain. It listens to `/supervisor/state` independently of the drive and camera links. After one second of discovery with no publisher it starts the [supervisor node](../rover_supervisor/node.py). If a publisher is already present, the GUI follows its status and flags conflicting or incompatible reports.
+Start the GUI with `bash scripts/launch_rover.sh` and choose either physical view. The standalone domain 174 simulator remains available with `bash Control/scripts/run_gui_docker.sh --profile gazebo-teleop`. The [GUI session](../rover_supervisor/gui_session.py) opens inside the existing container on the selected domain. It listens to `/supervisor/state` independently of the drive and camera links. After one second of discovery with no publisher it starts the [supervisor node](../rover_supervisor/node.py). If a publisher is already present, the GUI follows its status and flags conflicting or incompatible reports.
 
 ### Physical session
 
 1. Choose **Physical rover**. The footer should show **Supervisor · Starting** and then **Waiting for drive** on domain 0.
-2. Click **CONNECT DRIVE** and stay disarmed. Expect **Drive OK** once feedback and command endpoints are valid.
+2. Wait for the automatic connection and stay disarmed. Expect **Drive OK** once feedback and command endpoints are valid.
 3. Hover over the badge or open **Sensors → ROS Diagnostics** for board health, measured motion, ARM acknowledgment and endpoint warnings.
 4. Disconnect while disarmed. The supervisor keeps listening for a reconnect. Closing the dashboard stops the GUI-owned session and leaves an external supervisor running.
 
@@ -55,7 +55,7 @@ The registry describes expectations. The observer detects client traffic, not th
 
 ### Simulation preview
 
-Choose **Simulation** in the launcher. The supervisor uses domain 174, opens no hardware subscriptions and observes `/cmd_vel_manual` by default. In a sourced ROS terminal, change the observed source with
+For standalone Gazebo teleop, the observer uses domain 174, opens no hardware subscriptions and observes `/cmd_vel_manual` by default. In a sourced ROS terminal, change the observed source with
 
 ```bash
 ROS_DOMAIN_ID=174 ros2 service call /supervisor/preview_auto std_srvs/srv/SetBool "{data: true}"

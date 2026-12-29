@@ -28,7 +28,7 @@ if (($# == 0)); then
         3) exec "$here/launch_perception.sh" ;;
         4) exec "$here/launch_planning.sh" ;;
         5) choice=full ;;
-        6) exec "$here/../launch_new_gui.sh" --rover ;;
+        6) exec /usr/bin/python3 /gui/control_station.py --rover ;;
         7) read -rp 'Profile (rover, slam, perception, planning, full): ' choice ;;
         8) exit 0 ;;
     esac

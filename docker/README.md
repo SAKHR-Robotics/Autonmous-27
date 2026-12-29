@@ -141,7 +141,7 @@ sros
 
 ### Step 2. Choose one entry point
 
-Use `bash scripts/launch_new_gui.sh --rover` to open the GUI, or
+Use `bash scripts/launch_rover.sh` on the desktop host to open the managed GUI, or
 `bash scripts/launch_world_and_rover.sh` for Mars Yard and the rover alone.
 See the [launcher guide](../scripts/README.md) for individual modules.
 
@@ -217,7 +217,7 @@ Because both containers use **`network_mode: host`**, ROS 2 FastDDS talks direct
    ```
 5. **Launch the New Control Station GUI in Hardware mode** (from inside the laptop container):
    ```bash
-   bash scripts/launch_new_gui.sh --rover --profile hardware
+   /usr/bin/python3 /gui/control_station.py --rover --profile hardware
    ```
    - Click **CONNECT ROS 2** -> telemetry (`/odometry/filtered`, `/imu/data`, `/wheel/ticks`, `/map`, `/plan`, cameras) streams live from the Jetson (`use_sim_time:=false`).
    - *(Note: If the operator laptop runs **Ubuntu 24.04 with native ROS 2 Jazzy**, you can skip Docker on the laptop and run `ROS_DOMAIN_ID=42 RMW_IMPLEMENTATION=rmw_fastrtps_cpp python3 GUI/control_station.py --rover --profile hardware` directly.)*

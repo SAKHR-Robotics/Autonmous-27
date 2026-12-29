@@ -24,12 +24,11 @@ if ! docker image inspect autonomous27:gui >/dev/null 2>&1; then
 fi
 
 if [[ "${1:-}" == --select ]]; then
-    # The chooser runs in the Jazzy image. Exit 42 selects manual Gazebo and 43 selects supervised Gazebo.
+    # Physical views stay in the managed USB session. Simulation starts separately.
     result=0
     ROVER_ROS_DOMAIN_ID=0 python3 "$CONTROL_DIR/../scripts/deployment/drive_session.py" \
         "$DOCKER_DIR/compose.gui.yaml" || result=$?
     case "$result" in
-        42) export ROVER_ROS_DOMAIN_ID=174 ROVER_GUI_PROFILE=gazebo-teleop ;;
         43) export ROVER_GUI_PROFILE=supervised-sim ;;
         *) exit "$result" ;;
     esac

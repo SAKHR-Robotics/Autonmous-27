@@ -142,6 +142,11 @@ class EncoderTicksToOdomNode(Node):
         if mode == 'joint_states':
             from rclpy.qos import qos_profile_sensor_data
             self.subscriptions_owned.append(self.create_subscription(JointState, '/joint_states', self._joint_states_callback, qos_profile_sensor_data))
+        elif mode == 'wheel_state':
+            from rclpy.qos import qos_profile_sensor_data
+            from std_msgs.msg import Float32MultiArray
+            self.subscriptions_owned.append(self.create_subscription(
+                Float32MultiArray, '/wheel_state', self._wheel_state_callback, qos_profile_sensor_data))
         elif mode == 'ticks_array':
             self.subscriptions_owned.append(self.create_subscription(Int64MultiArray, '/wheel/ticks', self._ticks_array_callback, 10))
         elif mode == 'individual_ticks':
@@ -149,7 +154,7 @@ class EncoderTicksToOdomNode(Node):
                 self.subscriptions_owned.append(self.create_subscription(Int64, '/wheel/ticks/'+wheel,
                     lambda msg, name=wheel: self._individual(name,msg.data), 10))
         else:
-            raise ValueError('input_mode must be joint_states, ticks_array or individual_ticks')
+            raise ValueError('input_mode must be joint_states, ticks_array, individual_ticks or wheel_state')
         self.pub_odom = self.create_publisher(Odometry, '/wheel/odom_raw', 10)
         self.pub_wheel_speeds = self.create_publisher(Float64MultiArray, '/wheel/per_wheel_speeds', 10)
         self.pub_single_wheel_slip = self.create_publisher(Bool, '/wheel/single_wheel_slip', 10)
@@ -206,6 +211,16 @@ class EncoderTicksToOdomNode(Node):
             self._last_valid_stamp = self._last_receipt = None
         self._last_clock = now
         return now
+
+    def _wheel_state_callback(self, msg):
+        data = msg.data
+        if (len(data) not in (23, 24) or not all(map(math.isfinite, data))
+                or tuple(data[10:12]) != (1, 1) or any(data[6:10])):
+            self.core.reason = 'invalid or offline BlackPill wheels'
+            return
+        # STM cumulative Hall ticks in FL, FR, RL, RR order.
+        counts = dict(zip(self.wheel_names, data[14:18]))
+        self._observe(counts, self.get_clock().now().to_msg())
 
     def _ticks_array_callback(self, msg):
         self._now()
