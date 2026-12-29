@@ -46,6 +46,11 @@ The [manual bridge](../../scripts/deployment/blackpill_bridge.py) runs on the GU
 | `/drive/arm` | Input, reliable | `std_msgs/msg/Bool` false resets, true requests ARM |
 | `/wheel_cmd` | Input, best effort | `std_msgs/msg/Float32MultiArray` FL, FR, RL, RR in RPM at about 50 Hz while armed |
 | `/wheel_state` | Output, best effort | `std_msgs/msg/Float32MultiArray` 24 fields at about 10 Hz (legacy 23 accepted) |
+| `/DrillHub` | Input, best effort | `std_msgs/msg/Int16` signed lift duty from −100 to +100 |
+| `/DrillOgar` | Input, best effort | `std_msgs/msg/Bool` full duty or off |
+| `/HubEncoder` | Output, best effort | `std_msgs/msg/Int32` signed lift counts since boot at 10 Hz |
+
+Use the combined `/T_DBlackPill` firmware with front UART on PA9/PA10. ARM checks all six endpoints. In **Drill**, keep wheels stationary and hold I/K for up/down or J for the auger. Release to stop. The bridge streams neutral when idle. A fresh encoder is required for drill motion. Counts do not enforce travel limits.
 
 Feedback uses indices 0–3 RPM, 4–5 volts, 6–9 errors, 10–11 online, 12–13 °C, 14–17 Hall ticks, 18–21 amperes and 22 ARM acknowledgment and 23 peak command gap in milliseconds at the STM. The peak resets on ARM, excludes the wait for the first command and includes silence at disarm. Update the GUI, bridge and supervisor before flashing the 24-field firmware. Older firmware lacks the gap measurement. Motors shows measured RPM. Sensors shows RPM and ticks. Controller faults and the STM arm acknowledgment remain visible in the header.
 

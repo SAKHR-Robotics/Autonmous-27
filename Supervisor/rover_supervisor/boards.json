@@ -2,7 +2,7 @@
   "drive": {
     "enabled": true,
     "agent": "rover_drive_agent",
-    "client": "/blackpill",
+    "client": "/T_DBlackPill",
     "topic": "/wheel_state",
     "type": "std_msgs/msg/Float32MultiArray",
     "timeout_s": 0.30

@@ -83,7 +83,9 @@ class Supervisor(Node):
         # Graph queries only. Subscribing to these topics would block the manual bridge.
         issues = []
         for topic, msg_type in (("/drive/arm", "std_msgs/msg/Bool"),
-                                ("/wheel_cmd", "std_msgs/msg/Float32MultiArray")):
+                                ("/wheel_cmd", "std_msgs/msg/Float32MultiArray"),
+                                ("/DrillHub", "std_msgs/msg/Int16"),
+                                ("/DrillOgar", "std_msgs/msg/Bool")):
             writers = self.get_publishers_info_by_topic(topic)
             readers = self.get_subscriptions_info_by_topic(topic)
             if [endpoint(p) for p in writers] != [("/manual_drive_bridge", msg_type)]:

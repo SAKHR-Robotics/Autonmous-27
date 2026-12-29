@@ -43,8 +43,8 @@ Use `bash scripts/launch_supervisor.sh physical` or `bash scripts/launch_supervi
 
 The node publishes reliable `std_msgs/msg/String` JSON on `/supervisor/state` at 10 Hz and logs changes. A listener can run `ROS_DOMAIN_ID=0 ros2 topic echo /supervisor/state --once --field data` in a sourced ROS terminal. Treat missing or expired status as unknown. No status field grants permission to move.
 
-- `boards.drive` tracks the single expected `/blackpill` publisher, 23 finite values plus an optional nonnegative STM peak command gap in ms, ARM acknowledgment, both controller links, per-wheel faults and zero measured RPM. The 300 ms expiry uses monotonic receipt time. Missing ARM information means unknown.
-- `graph_issues` reports missing or competing command endpoints. The observer queries graph metadata only for `/drive/arm` and `/wheel_cmd`. Subscribing to either would break the bridge's ownership check.
+- `boards.drive` tracks the single expected `/T_DBlackPill` publisher, 23 finite values plus an optional nonnegative STM peak command gap in ms, ARM acknowledgment, both controller links, per-wheel faults and zero measured RPM. The 300 ms expiry uses monotonic receipt time. Missing ARM information means unknown.
+- `graph_issues` reports missing or competing command endpoints. The observer queries graph metadata for `/drive/arm`, `/wheel_cmd`, `/DrillHub` and `/DrillOgar`. Subscribing to any of these would break the bridge's ownership check.
 - `drive_link_ok` combines valid, fresh drive feedback and the expected endpoints. It cannot verify a physical stop, operator heartbeat, battery safety or USB identity.
 
 ### Adding a board
@@ -69,7 +69,7 @@ Validate the simulation handover and lifecycle checks before moving control to t
 
 ## Handoff from the laptop bench
 
-The current physical GUI owns a single [manual bridge](../../scripts/deployment/blackpill_bridge.py) on its ROS worker thread. The host starts the drive Agent on demand. Keep this boundary when migrating to the Jetson. Replace local button requests with supervisor-approved requests and a monitored operator heartbeat. The bridge remains the only publisher of `/drive/arm` and `/wheel_cmd`. Confirm authorization from `/wheel_state[22]` and require deliberate rearming after faults. Move USB management to the Jetson with separate device identities and independent readiness for drive, steering and sensors. These are future changes.
+The current physical GUI owns a single [manual bridge](../../scripts/deployment/blackpill_bridge.py) on its ROS worker thread. The host starts the drive Agent on demand. Keep this boundary when migrating to the Jetson. Replace local button requests with supervisor-approved requests and a monitored operator heartbeat. The bridge remains the only publisher of `/drive/arm`, `/wheel_cmd`, `/DrillHub` and `/DrillOgar`. Confirm authorization from `/wheel_state[22]` and require deliberate rearming after faults. Move USB management to the Jetson with separate device identities and independent readiness for drive, steering and sensors. These are future changes.
 
 ## Ownership and deployment boundary
 
