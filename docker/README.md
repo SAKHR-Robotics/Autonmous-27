@@ -4,6 +4,10 @@ This directory contains the Docker configuration for running the **Autonomous Ro
 
 ---
 
+## Jetson image plan
+
+Keep the desktop Compose files unchanged. Start with a separate headless ARM64 project for the USB agent and a ROS telemetry subscriber. Confirm discovery on an isolated network and record image digests before adding command processing. The GUI image and desktop display mounts stay on the laptop. Use the [Jetson inventory and telemetry checklist](../General_Docs/4-Hardware/README.md#jetson-migration) before choosing image versions.
+
 ## Current step: validate MarsRover1 from inside Docker
 
 The existing container uses Jazzy/Harmonic. Enter it from the host, from

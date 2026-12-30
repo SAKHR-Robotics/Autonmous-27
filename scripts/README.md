@@ -33,6 +33,10 @@ Supervised Gazebo and physical monitoring use the same [package list](common/bui
 
 The shared launch also works as the entry point for a prebuilt ROS overlay without a desktop. From Autonmous_Ws in a sourced environment, use `ROS_DOMAIN_ID=0 ros2 launch ./scripts/deployment/competition.launch.py` for monitoring alone. This requires live sensor inputs and starts no GUI, USB agent or motor bridge. Do not start it alongside the managed monitor session.
 
+## Planned Jetson launchers
+
+Keep `physical manual` and `physical monitor` mapped to laptop USB. Add a distinct `jetson` option only when the remote client exists. It should connect to a running rover and report connection failures without starting local ROS, Docker or USB. Put onboard start, stop and status scripts under `scripts/jetson/`. See the [implementation sequence](../General_Docs/4-Hardware/README.md#jetson-migration).
+
 ## Deployment · laptop USB
 
 Both physical modes use these components automatically.

@@ -63,6 +63,10 @@ ROS_DOMAIN_ID=174 ros2 service call /supervisor/preview_auto std_srvs/srv/SetBoo
 
 Use `false` to return to manual observation. Switching clears the previous sample. The preview waits for a fresh selected input, reports conflicts or expiry, and never falls back. Autonomous preview expects the future guarded `/cmd_vel_auto` stream. The raw Nav2 `/cmd_vel_nav` stream does not qualify. An offline autonomous source is expected in standalone Gazebo. The service changes only the observer and leaves the simulation guard in charge.
 
+## First remote milestone
+
+Follow the [Jetson manual commissioning plan](../../General_Docs/4-Hardware/README.md#jetson-migration) before sharing autonomous motion authority. Keep the observer read-only. The Jetson must reject stale or replayed inputs, invalidate lost operator sessions and require a deliberate new ARM. The laptop and Jetson have different monotonic clock origins. A heartbeat alone cannot keep a wheel target active.
+
 ## Proposed Jetson control authority
 
 Validate the simulation handover and lifecycle checks before moving control to the Jetson. The service contracts below are deployment proposals.

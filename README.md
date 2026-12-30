@@ -4,6 +4,10 @@
 
 [Launchers](scripts/README.md) · [Supervisor proposal](Supervisor/doc/README.md) · [First manual deployment](Control/docs/FastDeploy.md)
 
+## Jetson Orin Nano
+
+Follow the [staged migration guide](General_Docs/4-Hardware/README.md#jetson-migration). Keep this workspace and its package paths intact. The first target is laptop GUI control over Ethernet with ROS 2, the bridge and USB agent on the Jetson. **Remote driving is planned.** Current physical modes use a board connected to the laptop.
+
 ## Desktop launchers
 
 Run `./scripts/launch_rover.sh` for the selector. Use `./scripts/launch_rover.sh simulation` for supervised Gazebo or `./scripts/launch_rover.sh physical monitor` for local USB control with navigation preview. See the [launcher guide](scripts/README.md) for the shared ROS 2 pipeline and bench setup.

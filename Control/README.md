@@ -4,6 +4,10 @@ Run `bash scripts/launch_rover.sh` from Autonmous_Ws on the desktop to select Ga
 
 The detailed architecture, interfaces, and implementation checklist are in [CONTROL_PLAN.md](CONTROL_PLAN.md). Four-wheel steering for navigation remains a later upgrade described in [steering addition.md](../../steering%20addition.md).
 
+## Remote manual drive plan
+
+The laptop currently mixes wheel targets and runs the manual bridge. For remote driving, send operator input to the Jetson and run mixing, limits, authorization and the bridge loop there. Preserve the existing board acknowledgement and neutral drill behavior. The [bench acceptance sequence](../General_Docs/4-Hardware/README.md#jetson-migration) covers failure cases and fallback. Keep the current USB workflow available throughout.
+
 ## Phases and current status
 
 | Phase | Result | Status |
