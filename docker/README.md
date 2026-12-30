@@ -4,9 +4,11 @@ This directory contains the Docker configuration for running the **Autonomous Ro
 
 ---
 
-## Jetson image plan
+## Jetson drive image
 
-Keep the desktop Compose files unchanged. Start with a separate headless ARM64 project for the USB agent and a ROS telemetry subscriber. Confirm discovery on an isolated network and record image digests before adding command processing. The GUI image and desktop display mounts stay on the laptop. Use the [Jetson inventory and telemetry checklist](../General_Docs/4-Hardware/README.md#jetson-migration) before choosing image versions.
+[compose.jetson.yaml](compose.jetson.yaml) selects the `jetson-drive` stage of the existing Dockerfile. Both targets use `ros:jazzy`. The last stage remains the desktop default. The Jetson mounts a committed workspace snapshot read-only and runs the Python gateway directly. It skips colcon, Gazebo, desktop packages and GPU dependencies. This stage covers drive feedback and manual operation only.
+
+The `shakhr-jetson` project runs the serial agent and drive service on an internal Docker network on domain 0. Only the agent gets USB access. Only the drive service gets the operator socket directory, with the SSH user's UID and GID. No network ports are published. Use [the launcher](../scripts/README.md#jetson-over-ssh) to supply the device, release and account settings. The images use moving Jazzy tags. Record the digests for each accepted build before production use.
 
 ## Current step: validate MarsRover1 from inside Docker
 

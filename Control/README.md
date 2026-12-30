@@ -4,9 +4,9 @@ Run `bash scripts/launch_rover.sh` from Autonmous_Ws on the desktop to select Ga
 
 The detailed architecture, interfaces, and implementation checklist are in [CONTROL_PLAN.md](CONTROL_PLAN.md). Four-wheel steering for navigation remains a later upgrade described in [steering addition.md](../../steering%20addition.md).
 
-## Remote manual drive plan
+## Jetson manual drive
 
-The laptop currently mixes wheel targets and runs the manual bridge. For remote driving, send operator input to the Jetson and run mixing, limits, authorization and the bridge loop there. Preserve the existing board acknowledgement and neutral drill behavior. The [bench acceptance sequence](../General_Docs/4-Hardware/README.md#jetson-migration) covers failure cases and fallback. Keep the current USB workflow available throughout.
+[The gateway](../scripts/jetson/gateway.py) mixes signed drive and yaw inputs and applies a 20 RPM ceiling before calling the same [bridge](../scripts/deployment/blackpill_bridge.py) as the USB bench. It preserves endpoint checks, neutral drill output, ARM acknowledgement and reversal handling. The GUI calculates wheel targets for display only in this mode. Start with [read-only feedback and bench acceptance](../General_Docs/4-Hardware/README.md#jetson-migration).
 
 ## Phases and current status
 
@@ -14,7 +14,7 @@ The laptop currently mixes wheel targets and runs the manual bridge. For remote 
 | --- | --- | --- |
 | 1 — GUI + Gazebo teleop | Driving, camera feeds, wheel RPM, IMU, pose, and stop/timeout handling | Integrated; live Docker movement/feedback/cameras/timeout verified; operator checklist remains |
 | 2 — Shared command ownership | Manual and autonomous selection, lifecycle and Nav2 goals | [Supervised Gazebo](../Supervisor/doc/README.md) implemented, live acceptance and Jetson deployment pending |
-| 3 — Jetson + STM32 motor loop | USB micro-ROS drive, authorization and telemetry | Laptop bench path implemented, physical GUI validation and Jetson migration pending |
+| 3 — Jetson + STM32 motor loop | USB micro-ROS drive, authorization and telemetry | Laptop bench path implemented, Jetson manual path added, hardware validation pending |
 | 4 — Payload controls | Drill, load cells, auxiliary outputs, and later arm interface | Planned |
 | 5 — Steering + integrated autonomy | Four steering motors, matching odometry/navigation, full rover operation | Deferred until the current skid-steer system is finished |
 

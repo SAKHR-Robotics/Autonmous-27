@@ -65,7 +65,7 @@ Use `false` to return to manual observation. Switching clears the previous sampl
 
 ## First remote milestone
 
-Follow the [Jetson manual commissioning plan](../../General_Docs/4-Hardware/README.md#jetson-migration) before sharing autonomous motion authority. Keep the observer read-only. The Jetson must reject stale or replayed inputs, invalidate lost operator sessions and require a deliberate new ARM. The laptop and Jetson have different monotonic clock origins. A heartbeat alone cannot keep a wheel target active.
+[Jetson bench mode](../../General_Docs/4-Hardware/README.md#jetson-migration) uses the gateway and the existing manual bridge. The remote GUI skips the local observer. This release has no Nav2 authority. The gateway issues one challenge at a time and expires an active input after 200 ms on the Jetson clock. The GUI rejects active input older than 150 ms locally. Reconnecting requires a fresh ARM request.
 
 ## Proposed Jetson control authority
 
@@ -73,7 +73,7 @@ Validate the simulation handover and lifecycle checks before moving control to t
 
 ## Handoff from the laptop bench
 
-The current physical GUI owns a single [manual bridge](../../scripts/deployment/blackpill_bridge.py) on its ROS worker thread. The host starts the drive Agent on demand. Keep this boundary when migrating to the Jetson. Replace local button requests with supervisor-approved requests and a monitored operator heartbeat. The bridge remains the only publisher of `/drive/arm`, `/wheel_cmd`, `/DrillHub` and `/DrillOgar`. Confirm authorization from `/wheel_state[22]` and require deliberate rearming after faults. Move USB management to the Jetson with separate device identities and independent readiness for drive, steering and sensors. These are future changes.
+The local USB GUI owns a single [manual bridge](../../scripts/deployment/blackpill_bridge.py) on its ROS worker thread. The host starts the drive Agent on demand. Keep this boundary when migrating to the Jetson. Replace local button requests with supervisor-approved requests and a monitored operator heartbeat. The bridge remains the only publisher of `/drive/arm`, `/wheel_cmd`, `/DrillHub` and `/DrillOgar`. Confirm authorization from `/wheel_state[22]` and require deliberate rearming after faults. Move USB management to the Jetson with separate device identities and independent readiness for drive, steering and sensors. These are future changes.
 
 ## Ownership and deployment boundary
 

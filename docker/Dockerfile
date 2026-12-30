@@ -1,5 +1,15 @@
 # Base Image: Official ROS 2 Jazzy base
-FROM ros:jazzy
+FROM ros:jazzy AS runtime
+
+# Headless first deployment. Sources are mounted read-only from a Git release.
+FROM runtime AS jetson-drive
+ENV RMW_IMPLEMENTATION=rmw_fastrtps_cpp FASTDDS_BUILTIN_TRANSPORTS=UDPv4
+ENV PYTHONPATH=/workspace/scripts/deployment PYTHONDONTWRITEBYTECODE=1
+WORKDIR /workspace
+CMD ["python3", "-u", "scripts/jetson/gateway.py"]
+
+# Keep the existing default desktop build and its dependency set.
+FROM runtime AS desktop
 
 # Set environment variables
 ENV DEBIAN_FRONTEND=noninteractive

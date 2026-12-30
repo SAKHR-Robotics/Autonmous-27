@@ -33,9 +33,23 @@ Supervised Gazebo and physical monitoring use the same [package list](common/bui
 
 The shared launch also works as the entry point for a prebuilt ROS overlay without a desktop. From Autonmous_Ws in a sourced environment, use `ROS_DOMAIN_ID=0 ros2 launch ./scripts/deployment/competition.launch.py` for monitoring alone. This requires live sensor inputs and starts no GUI, USB agent or motor bridge. Do not start it alongside the managed monitor session.
 
-## Planned Jetson launchers
+## Jetson over SSH
 
-Keep `physical manual` and `physical monitor` mapped to laptop USB. Add a distinct `jetson` option only when the remote client exists. It should connect to a running rover and report connection failures without starting local ROS, Docker or USB. Put onboard start, stop and status scripts under `scripts/jetson/`. See the [implementation sequence](../General_Docs/4-Hardware/README.md#jetson-migration).
+Run from the laptop in Autonmous_Ws. The default SSH destination is `orin`. Set `JETSON_HOST=user@address` in your shell for a different target. Follow the [commissioning checklist](../General_Docs/4-Hardware/README.md#jetson-migration) before enabling motion.
+
+| Command | Effect |
+|---|---|
+| `./scripts/deployment/deploy.sh info` | Inspect the remote system, Docker and serial identities. |
+| `./scripts/deployment/deploy.sh` | Install the clean Git HEAD snapshot, pull the agent and build on the Orin. Leaves services stopped. |
+| `./scripts/deployment/deploy.sh telemetry` | Start the subscriber-only gateway and agent. |
+| `./scripts/launch_rover.sh jetson` | Forward the private Unix socket over SSH and open the sibling GUI locally. Closing the GUI closes the tunnel. |
+| `./scripts/deployment/deploy.sh stop` | Tear down only the Jetson Compose project after disarming. |
+| `./scripts/deployment/deploy.sh manual` | Start a new disarmed session with the manual bridge and neutral drill. |
+| `./scripts/deployment/deploy.sh status` | Show release, service state and recent gateway messages. |
+| `./scripts/deployment/deploy.sh logs` | Show recent agent and drive logs. |
+| `./scripts/deployment/deploy.sh enter` | Open a ROS shell in the running drive container. |
+
+On the Jetson, `cd ~/.shakhr/current` and use `./scripts/jetson/rover.sh status` or the same service actions. Switching from telemetry to manual requires a stop. The standalone selector still serves local sessions. Never use the local USB launcher to connect to the Jetson.
 
 ## Deployment · laptop USB
 
@@ -66,6 +80,6 @@ The combined launcher replaces launch_sim, separate world and spawn wrappers, an
 
 Simulation uses Gazebo time and simulated sensors. A module's `prod` flag selects its live pipeline and does not deploy hardware. The validation profiles are independent of the proposed supervisor.
 
-The Jetson deployment still needs an ARM64 environment, hardware drivers, onboard USB agent and bridge management, a physical motion supervisor and a remote GUI connection. The desktop scripts do not deploy to the Jetson.
+The Jetson manual release does not start cameras, navigation, a physical mission supervisor or automatic boot services.
 
 Runtime mode selection and lifecycle control are available in supervised simulation. See the [GUI guide](../../../GUI/README.md).

@@ -6,7 +6,7 @@
 
 ## Jetson Orin Nano
 
-Follow the [staged migration guide](General_Docs/4-Hardware/README.md#jetson-migration). Keep this workspace and its package paths intact. The first target is laptop GUI control over Ethernet with ROS 2, the bridge and USB agent on the Jetson. **Remote driving is planned.** Current physical modes use a board connected to the laptop.
+Start with [the Jetson bench guide](General_Docs/4-Hardware/README.md#jetson-migration). From the laptop, run `./scripts/deployment/deploy.sh info` to inspect the Orin. The initial release supports read-only wheel telemetry and capped manual drive over SSH. Hardware commissioning is pending. Gazebo and local USB remain separate desktop modes.
 
 ## Desktop launchers
 

@@ -1,0 +1,30 @@
+name: shakhr-jetson
+services:
+  agent:
+    image: microros/micro-ros-agent:jazzy
+    devices:
+      - "${DRIVE_PORT:?Missing USB device}:/dev/rover_drive"
+    environment:
+      ROS_DOMAIN_ID: "0"
+      FASTDDS_BUILTIN_TRANSPORTS: UDPv4
+    command: ["serial", "--dev", "/dev/rover_drive", "-b", "115200", "-v4"]
+  drive:
+    depends_on: [agent]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: jetson-drive
+    image: shakhr/drive:${ROVER_RELEASE}
+    init: true
+    user: "${ROVER_UID}:${ROVER_GID}"
+    environment:
+      HOME: /tmp
+      ROS_DOMAIN_ID: "0"
+      DRIVE_MODE: ${DRIVE_MODE:-telemetry}
+      DRIVE_ID: ${DRIVE_ID}
+    volumes:
+      - ..:/workspace:ro
+      - ${HOME}/.shakhr/run:/run/shakhr
+networks:
+  default:
+    internal: true

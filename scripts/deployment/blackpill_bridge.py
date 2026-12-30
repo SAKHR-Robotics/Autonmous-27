@@ -1,4 +1,4 @@
-"""Single manual drive authority for the USB Black Pill, called by the GUI ROS worker.
+"""Single manual drive authority for the USB Black Pill, shared by the bench and Jetson workers.
 
 Coordinates are signed wheel RPM (FL, FR, RL, RR). No simulated geometry.
 Only a deliberate arm edge can start the reset / acknowledge handshake.
@@ -16,6 +16,14 @@ STALE = 0.30
 SEND_PERIOD = .020
 ACCEL_RPM_S = 100.
 DECEL_RPM_S = 400.
+
+
+def wheel_sample(msg):
+    d = tuple(msg.data)
+    if (len(d) not in (23, 24) or not all(map(math.isfinite, d))
+            or d[22] not in (0, 1) or (len(d) == 24 and d[23] < 0)):
+        return None
+    return d
 
 
 def ramp(current, requested, dt):
@@ -63,12 +71,9 @@ class BlackPillBridge:
             self.drill_neutral += 1
 
     def receive(self, msg):
-        d = tuple(msg.data)
-        if (len(d) not in (23, 24) or not all(map(math.isfinite, d))
-                or d[22] not in (0, 1) or (len(d) == 24 and d[23] < 0)):
-            self.data = None
+        self.data = wheel_sample(msg)
+        if self.data is None:
             return
-        self.data = d
         self.received = time.monotonic()
 
     def fault(self, now):
