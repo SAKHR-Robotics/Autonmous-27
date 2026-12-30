@@ -24,6 +24,26 @@ STEERING_JOINTS = {
     'Joint5': 'right_rear_steering_joint',
     'Joint7': 'right_front_steering_joint',
 }
+# Independent side rocker pivot joints in the CAD Rover frame.
+# CAD +X is ROS +Y (left side); CAD -X is ROS -Y (right side).
+ROCKER_SPECS = {
+    'left_rocker': {
+        'joint': 'left_rocker_joint',
+        'link': 'LeftRocker',
+        'mesh': 'sim/LeftRocker.STL',
+        'origin': (0.290, 0.0, -0.045),
+        'com': (0.030, 0.0, 0.0),
+        'steering_joints': ('Joint1', 'Joint3'),
+    },
+    'right_rocker': {
+        'joint': 'right_rocker_joint',
+        'link': 'RightRocker',
+        'mesh': 'sim/RightRocker.STL',
+        'origin': (-0.290, 0.0, -0.045),
+        'com': (-0.030, 0.0, 0.0),
+        'steering_joints': ('Joint5', 'Joint7'),
+    },
+}
 
 
 def _child(parent, tag, **attributes):
@@ -65,9 +85,10 @@ def optical_bridge_options(world_name):
 
 def build_description(
         urdf_path, package_share, model_name=MODEL_NAME, enable_sensors=True,
-        steering_mode='locked'):
-    if steering_mode not in ('locked', 'independent', 'coordinated'):
-        raise ValueError('steering_mode must be locked, independent or coordinated')
+        steering_mode='locked', enable_rocker=True):
+    if steering_mode not in ('locked', 'independent', 'coordinated', 'per_wheel'):
+        raise ValueError(
+            'steering_mode must be locked, independent, coordinated or per_wheel')
     tree = ET.parse(urdf_path)
     robot = tree.getroot()
     robot.set('name', model_name)
@@ -183,6 +204,74 @@ def build_description(
                 joint.find('axis').set('xyz', '0 0 1')
                 _child(joint, 'dynamics', damping='1.0', friction='0.1')
 
+    # Optionally split the two side rocker arms out of Rover_chassis.STL so each
+    # side pivots independently around its lateral axle (CAD X = ROS Y).
+    if enable_rocker:
+        chassis_mesh = Path(package_share) / 'meshes' / 'sim' / 'Rover_chassis.STL'
+        left_mesh = Path(package_share) / 'meshes' / 'sim' / 'LeftRocker.STL'
+        right_mesh = Path(package_share) / 'meshes' / 'sim' / 'RightRocker.STL'
+        if chassis_mesh.is_file() and left_mesh.is_file() and right_mesh.is_file():
+            rover_link = robot.find("link[@name='Rover']")
+            rover_mesh_el = rover_link.find('.//visual/geometry/mesh')
+            if rover_mesh_el is not None:
+                rover_mesh_el.set('filename', chassis_mesh.absolute().as_uri())
+            rover_mass = rover_link.find('inertial/mass')
+            if rover_mass is not None:
+                rover_mass.set('value', '22.0')
+
+            steering_lookup = {}
+            for joint in robot.findall('joint'):
+                steering_lookup[joint.get('name')] = joint
+            cad_to_joint = {}
+            for cad_name in STEERING_JOINTS:
+                mapped = cad_name if steering_mode == 'locked' else STEERING_JOINTS[cad_name]
+                cad_to_joint[cad_name] = steering_lookup[mapped]
+
+            for spec in ROCKER_SPECS.values():
+                ox, oy, oz = spec['origin']
+                cx, cy, cz = spec['com']
+                rocker_link = ET.SubElement(robot, 'link', {'name': spec['link']})
+                inertial = _child(rocker_link, 'inertial')
+                _child(inertial, 'origin', xyz=f'{cx} {cy} {cz}', rpy='0 0 0')
+                _child(inertial, 'mass', value='2.0')
+                _child(inertial, 'inertia',
+                       ixx='0.1215', ixy='0', ixz='0',
+                       iyy='0.0027', iyz='0', izz='0.1221')
+                visual = _child(rocker_link, 'visual')
+                _child(visual, 'origin', xyz='0 0 0', rpy='0 0 0')
+                geometry = _child(visual, 'geometry')
+                _child(geometry, 'mesh',
+                       filename=(Path(package_share) / 'meshes' / spec['mesh']).absolute().as_uri())
+                material = _child(visual, 'material', name='')
+                _child(material, 'color', rgba='0.75294 0.75294 0.75294 1')
+
+                rocker_joint = ET.SubElement(robot, 'joint', {
+                    'name': spec['joint'],
+                    'type': 'revolute',
+                })
+                _child(rocker_joint, 'parent', link='Rover')
+                _child(rocker_joint, 'child', link=spec['link'])
+                _child(rocker_joint, 'origin', xyz=f'{ox} {oy} {oz}', rpy='0 0 0')
+                _child(rocker_joint, 'axis', xyz='1 0 0')
+                _child(rocker_joint, 'limit',
+                       lower='-0.45', upper='0.45', effort='50', velocity='2.0')
+                _child(rocker_joint, 'dynamics', damping='5.0', friction='0.2')
+
+                # Add mild restoring stiffness so the chassis stays level on flat
+                # ground while allowing each side to articulate independently over rocks.
+                # springReference compensates the rear-heavy chassis CoM (y=+0.065 m).
+                rocker_gz = ET.SubElement(robot, 'gazebo', {'reference': spec['joint']})
+                _child(rocker_gz, 'springReference').text = '-0.175'
+                _child(rocker_gz, 'springStiffness').text = '40.0'
+
+                # Reparent the corner steering pivots onto this side's rocker arm.
+                for cad_name in spec['steering_joints']:
+                    sj = cad_to_joint[cad_name]
+                    sj.find('parent').set('link', spec['link'])
+                    origin_el = sj.find('origin')
+                    sx, sy, sz = map(float, origin_el.get('xyz').split())
+                    origin_el.set('xyz', f'{sx - ox:.9f} {sy - oy:.9f} {sz - oz:.9f}')
+
     # Avoid dynamic concave STL collisions. Add a conservative chassis box
     # and cylinders matching the exported wheel bounds (~256 mm diameter,
     # 122 mm width). Keep CAD visuals and source collision meshes untouched.
@@ -200,7 +289,7 @@ def build_description(
             collision = ET.SubElement(link, 'collision')
             _child(collision, 'origin', xyz='0 0 -0.075', rpy='0 0 0')
             geometry = ET.SubElement(collision, 'geometry')
-            _child(geometry, 'box', size='0.6 0.48 0.15')
+            _child(geometry, 'box', size='0.50 0.48 0.15')
         elif name in wheel_x_centers:
             collision = ET.SubElement(link, 'collision')
             _child(collision, 'origin',
@@ -232,7 +321,7 @@ def build_description(
 
     if steering_mode != 'locked':
         # Differential-drive odometry/control is invalid with freely steering
-        # wheels. Only coordinated mode adds propulsion and pose feedback.
+        # wheels. Coordinated and per_wheel modes add per-wheel propulsion and pose feedback.
         gazebo.remove(plugin)
         for joint_name in STEERING_JOINTS.values():
             steering = ET.SubElement(gazebo, 'plugin', {
@@ -248,7 +337,7 @@ def build_description(
             }.items():
                 _child(steering, key).text = value
 
-    if steering_mode == 'coordinated':
+    if steering_mode in ('coordinated', 'per_wheel'):
         for name in STEERING_JOINTS.values():
             drive_name = name.replace('_steering_', '_wheel_')
             motor = _child(gazebo, 'plugin', filename='gz-sim-joint-controller-system',
@@ -341,9 +430,22 @@ def build_description(
 def drive_parameters(description):
     # CAD -Y maps to ROS +X and CAD +X to ROS +Y.
     robot = ET.fromstring(description)
+    joints = {j.get('name'): j for j in robot.findall('joint')}
+    child_to_joint = {j.find('child').get('link'): j for j in robot.findall('joint')}
+
+    def xy_in_rover(joint):
+        x, y, _ = map(float, joint.find('origin').get('xyz').split())
+        parent = joint.find('parent').get('link')
+        while parent != 'Rover' and parent in child_to_joint:
+            pj = child_to_joint[parent]
+            px, py, _ = map(float, pj.find('origin').get('xyz').split())
+            x += px
+            y += py
+            parent = pj.find('parent').get('link')
+        return x, y
+
     params = {'radius': WHEEL_RADIUS}
     for name in STEERING_JOINTS.values():
-        origin = robot.find(f"joint[@name='{name}']/origin")
-        x, y, _ = map(float, origin.get('xyz').split())
+        x, y = xy_in_rover(joints[name])
         params[name.removesuffix('_steering_joint')] = [-y, x]
     return params

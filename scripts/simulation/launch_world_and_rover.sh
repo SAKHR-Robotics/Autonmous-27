@@ -41,26 +41,29 @@ export IGN_GAZEBO_RESOURCE_PATH="$EXTRA_PATHS:${IGN_GAZEBO_RESOURCE_PATH:-}"
 MODE=prod
 GAZEBO_GUI=true
 STEERING_MODE=locked
+ROCKER=true
 while (($#)); do
     case "$1" in
-        --mode|-m|--steering)
+        --mode|-m|--steering|--rocker)
             [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; exit 2; }
-            if [[ "$1" == --steering ]]; then STEERING_MODE="$2"; else MODE="$2"; fi
+            if [[ "$1" == --steering ]]; then STEERING_MODE="$2"
+            elif [[ "$1" == --rocker ]]; then ROCKER="$2"
+            else MODE="$2"; fi
             shift 2 ;;
         --headless) GAZEBO_GUI=false; shift ;;
         --help|-h)
-            echo "Usage: $0 [--mode prod|test|validate] [--headless] [--steering locked|independent]"
+            echo "Usage: $0 [--mode prod|test|validate] [--headless] [--steering locked|independent|coordinated|per_wheel] [--rocker true|false]"
             exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done
 
-if [[ "$STEERING_MODE" != "locked" && "$STEERING_MODE" != "independent" ]]; then
-    echo "--steering must be locked or independent" >&2
+if [[ "$STEERING_MODE" != "locked" && "$STEERING_MODE" != "independent" && "$STEERING_MODE" != "coordinated" && "$STEERING_MODE" != "per_wheel" ]]; then
+    echo "--steering must be locked, independent, coordinated or per_wheel" >&2
     exit 2
 fi
-if [ "$STEERING_MODE" = "independent" ] && [ "$MODE" != "validate" ]; then
-    echo "Use --mode validate for independent steering tests" >&2
+if [[ "$ROCKER" != "true" && "$ROCKER" != "false" ]]; then
+    echo "--rocker must be true or false" >&2
     exit 2
 fi
 
@@ -80,4 +83,5 @@ case "$MODE" in
 esac
 exec ros2 launch my_robot_description gazebo.launch.py \
     "world:=$world" "gui:=$GAZEBO_GUI" "steering_mode:=$STEERING_MODE" \
+    "rocker_suspension:=$ROCKER" \
     "publish_map_tf:=$standalone" publish_camera_tf:=false "bridge_sim_tf:=$standalone"
