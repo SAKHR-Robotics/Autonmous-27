@@ -64,7 +64,7 @@ This directory contains the electrical schematics, power distribution diagrams, 
 ### 2. Prepare the two machines
 
 1. On the laptop, use the matching ROS and GUI revisions. Install the GUI Python dependencies in the sibling GUI virtual environment if missing. The launcher uses `GUI/.venv/bin/python` when available, otherwise `python3`. Set `ROVER_GUI_DIR` to an alternate GUI checkout if needed.
-2. The Orin requires ARM64 Linux, a reachable SSH server with Unix socket forwarding enabled, tar, flock, Docker Engine with Compose v2 and access to pull images. The SSH account must be authorized to run Docker without an interactive sudo prompt. Keep the host key check enabled.
+2. The Orin requires ARM64 Linux, a reachable SSH server with Unix socket forwarding enabled, tar, flock, Docker Engine with the Docker Compose plugin and access to pull images. The SSH account must be authorized to run Docker without an interactive sudo prompt. Keep the host key check enabled.
 3. Stop local drive sessions. With actuator power isolated, connect the Black Pill to the Jetson. Check the USB identity against the board you intend to use.
 
 From the laptop run the following. The default SSH alias is `orin`. If needed, export `JETSON_HOST=user@address` before running the commands and in any new terminal.
@@ -74,7 +74,9 @@ cd ~/Desktop/PROJECTS/SHAKHR/Autonmous-27/Autonmous_Ws
 ./scripts/deployment/deploy.sh info
 ```
 
-Confirm `aarch64`, Docker client and server, Compose v2, free space and the correct path under `/dev/serial/by-id/`. The launcher expects serial `366735643133`. For a replacement, put the single verified absolute by-id path in `~/.shakhr/drive-device` on the Jetson after installation. Do not choose a port by order.
+For installation confirm `aarch64`, Docker client and server, the Docker Compose plugin and free space. If `docker version` reports permission denied on `/var/run/docker.sock`, check the SSH account's groups and socket ownership in the output. When the socket belongs to the docker group, an administrator can grant a trusted account access following [Docker's Linux instructions](https://docs.docker.com/engine/install/linux-postinstall/). Membership grants root-level privileges. Disconnect and reconnect before checking again.
+
+The board can be absent during installation. Before telemetry or manual operation, verify the path under `/dev/serial/by-id/`. If missing, check the data cable, USB host port and board firmware, then inspect `lsusb` and `/dev/ttyACM*` on the Jetson. The launcher expects serial `366735643133`. For a replacement, put the single verified absolute by-id path in `~/.shakhr/drive-device` on the Jetson after installation. Do not choose a port by order.
 
 ### 3. Install and start read-only telemetry
 
@@ -87,7 +89,7 @@ Run these commands on the laptop, one at a time. Stop on errors.
 ./scripts/launch_rover.sh jetson
 ```
 
-Installation streams the entire tracked ROS snapshot from the clean local Git HEAD over SSH. It excludes Git history, ignored datasets and local build products. No push or credentials on the Jetson are needed for Git. Releases live in `~/.shakhr/releases/<commit>`. The installer builds the [headless target](../../docker/Dockerfile) on the Jetson and switches `~/.shakhr/current` after a successful build. Existing release directories are reused. Keep them unchanged. Stop active services before updating.
+Installation streams the entire tracked ROS snapshot from the clean local Git HEAD over SSH. It excludes Git history, ignored datasets and local build products. No push or credentials on the Jetson are needed for Git. Releases live in `~/Desktop/SAKHR/.Autonmous-releases/<commit>`. The installer builds the [headless target](../../docker/Dockerfile) on the Jetson and points the `~/Desktop/SAKHR/Autonmous` symlink to the selected release after a successful build. Leave that path free on first install. An existing directory or unrelated link is preserved and blocks installation. Existing release directories are reused. Keep them unchanged. Stop active services before updating.
 
 The [service manager](../../scripts/jetson/rover.sh) maps only the selected USB device to the agent at 115200 baud. The [gateway](../../scripts/jetson/gateway.py) subscribes to feedback without creating motor publishers in telemetry mode. The [connection launcher](../../scripts/deployment/connect.sh) forwards its private Unix socket via [OpenSSH](https://man.openbsd.org/ssh#L). The GUI exchanges newline-delimited JSON over that socket. There is no public command port. The authenticated SSH account controls access. One operator can connect at a time.
 
@@ -154,7 +156,7 @@ Keep the [bridge](../../scripts/deployment/blackpill_bridge.py) as the sole publ
 ### Recovery
 
 1. Stop movement, isolate actuator power and verify standstill. If the link is lost, use the independent physical cutoff.
-2. Run `./scripts/deployment/deploy.sh stop` or, directly on the Orin, `~/.shakhr/current/scripts/jetson/rover.sh stop` before moving USB. Verify no agent or controller still owns the device.
+2. Run `./scripts/deployment/deploy.sh stop` or, directly on the Orin, `~/Desktop/SAKHR/Autonmous/scripts/jetson/rover.sh stop` before moving USB. Verify no agent or controller still owns the device.
 3. Reconnect the board to the laptop and use the original [USB bench procedure](../../Control/docs/FastDeploy.md). Check fresh disarmed feedback first.
 4. For a software regression, restore the last accepted image digests and matching configuration, GUI and firmware identities. Recheck telemetry and fault handling before motion.
 

@@ -49,7 +49,7 @@ Run from the laptop in Autonmous_Ws. The default SSH destination is `orin`. Set 
 | `./scripts/deployment/deploy.sh logs` | Show recent agent and drive logs. |
 | `./scripts/deployment/deploy.sh enter` | Open a ROS shell in the running drive container. |
 
-On the Jetson, `cd ~/.shakhr/current` and use `./scripts/jetson/rover.sh status` or the same service actions. Switching from telemetry to manual requires a stop. The standalone selector still serves local sessions. Never use the local USB launcher to connect to the Jetson.
+On the Jetson, `cd ~/Desktop/SAKHR/Autonmous` and use `./scripts/jetson/rover.sh status` or the same service actions. Switching from telemetry to manual requires a stop. The standalone selector still serves local sessions. Never use the local USB launcher to connect to the Jetson.
 
 ## Deployment · laptop USB
 
