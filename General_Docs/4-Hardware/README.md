@@ -57,14 +57,14 @@ This directory contains the electrical schematics, power distribution diagrams, 
 
 1. Record the current ROS, GUI and firmware revisions, local modifications, installed firmware identity, board serial and Docker image IDs.
 2. Keep [Gazebo and USB commands](../../scripts/README.md) unchanged. Confirm the simulation launches, drives and stops with the Jetson off. Separately confirm disarmed laptop feedback following [FastDeploy](../../Control/docs/FastDeploy.md).
-3. Work on a separate feature branch in each affected repository. Keep the current images and local USB workflow available. Do not move package directories, modify firmware or replace the existing selector during the first release.
+3. Work on a separate feature branch in each affected repository. Keep the current images and local USB workflow available. Do not move package directories, modify firmware or remove existing USB shortcuts during the first release.
 
 **Exit when** both baselines are recorded and any failures are understood. Repeat them after each integration that touches shared code.
 
 ### 2. Prepare the two machines
 
 1. On the laptop, use the matching ROS and GUI revisions. Install the GUI Python dependencies in the sibling GUI virtual environment if missing. The launcher uses `GUI/.venv/bin/python` when available, otherwise `python3`. Set `ROVER_GUI_DIR` to an alternate GUI checkout if needed.
-2. The Orin requires ARM64 Linux, a reachable SSH server with Unix socket forwarding enabled, tar, flock, Docker Engine with the Docker Compose plugin and access to pull images. The SSH account must be authorized to run Docker without an interactive sudo prompt. Keep the host key check enabled.
+2. The Orin requires ARM64 Linux, a reachable SSH server with Unix socket forwarding enabled, Python 3, tar, flock, Docker Engine with the Docker Compose plugin and access to pull images. The SSH account must be authorized to run Docker without an interactive sudo prompt. Keep the host key check enabled.
 3. Stop local drive sessions. With actuator power isolated, connect the Black Pill to the Jetson. Check the USB identity against the board you intend to use.
 
 From the laptop run the following. The default SSH alias is `orin`. If needed, export `JETSON_HOST=user@address` before running the commands and in any new terminal.
@@ -83,17 +83,19 @@ The board can be absent during installation. Before telemetry or manual operatio
 Run these commands on the laptop, one at a time. Stop on errors.
 
 ```bash
-./scripts/deployment/deploy.sh
+./scripts/deployment/deploy.sh install
 ./scripts/deployment/deploy.sh telemetry
 ./scripts/deployment/deploy.sh status
-./scripts/launch_rover.sh jetson
+./scripts/launch_rover.sh diagnostics
 ```
 
 Installation streams the entire tracked ROS snapshot from the clean local Git HEAD over SSH. It excludes Git history, ignored datasets and local build products. No push or credentials on the Jetson are needed for Git. Releases live in `~/Desktop/SAKHR/.Autonmous-releases/<commit>`. The installer builds the [headless target](../../docker/Dockerfile) on the Jetson and points the `~/Desktop/SAKHR/Autonmous` symlink to the selected release after a successful build. Leave that path free on first install. An existing directory or unrelated link is preserved and blocks installation. Existing release directories are reused. Keep them unchanged. Stop active services before updating.
 
-The [service manager](../../scripts/jetson/rover.sh) maps only the selected USB device to the agent at 115200 baud. The [gateway](../../scripts/jetson/gateway.py) subscribes to feedback without creating motor publishers in telemetry mode. The [connection launcher](../../scripts/deployment/connect.sh) forwards its private Unix socket via [OpenSSH](https://man.openbsd.org/ssh#L). The GUI exchanges newline-delimited JSON over that socket. There is no public command port. The authenticated SSH account controls access. One operator can connect at a time.
+The [service manager](../../scripts/jetson/rover.sh) maps each selected USB device to its own agent at 115200 baud. The [gateway](../../Communication/gateway.py) subscribes to feedback without creating motor publishers in telemetry mode. The [connection launcher](../../scripts/deployment/connect.sh) forwards its private Unix socket via [OpenSSH](https://man.openbsd.org/ssh#L). The GUI exchanges newline-delimited JSON over that socket. There is no public command port. The authenticated SSH account controls access. One operator can connect at a time.
 
-**Confirm before manual mode** — The title says Read only and identifies the intended board. Verify fresh, repeating samples, zero measured wheel speeds, STM DISARMED and a disabled ARM button. Missing data means unknown. A socket or running container alone cannot prove board health.
+**Confirm before manual mode** — The title says Read only and identifies the intended board. Verify fresh, repeating samples, zero measured wheel speeds, STM DISARMED and no available ARM control. Missing data means unknown. A socket or running container alone cannot prove board health.
+
+The Hardware tab reports STM 1 drive and drill, STM 2 steering and STM 3 IMU. Only drive is enabled initially. See [device setup](../../Hardware/micro_ros/README.md) before using `telemetry --board steering`, `telemetry --board imu` or `telemetry --all`. Manual mode always selects only drive.
 
 For diagnosis, use a second laptop terminal in Autonmous_Ws. Run `./scripts/deployment/deploy.sh logs` or `./scripts/deployment/deploy.sh enter`. In the latter ROS shell inspect the graph.
 
@@ -123,7 +125,7 @@ Confirm the intended serial, Manual mode, disarmed state and zero feedback again
 
 ### 5. Commission manual control
 
-Keep the [bridge](../../scripts/deployment/blackpill_bridge.py) as the sole publisher of `/drive/arm`, `/wheel_cmd`, `/DrillHub` and `/DrillOgar`. Run its tick loop locally on the Jetson, independent of socket and video processing. Replace the read-only observer with the manual worker. No Nav2 motor output in this release.
+Keep the [bridge](../../Hardware/boards/hv_d/blackpill_bridge.py) as the sole publisher of `/drive/arm`, `/wheel_cmd`, `/DrillHub` and `/DrillOgar`. Run its tick loop locally on the Jetson, independent of socket and video processing. Replace the read-only observer with the manual worker. No Nav2 motor output in this release.
 
 | Boundary | Required behavior |
 |---|---|
@@ -148,7 +150,7 @@ Keep the [bridge](../../scripts/deployment/blackpill_bridge.py) as the sole publ
 | Order | Work | Required evidence before advancing |
 |---|---|---|
 | 1 | Add camera, IMU, calibration, transforms, wheel odometry and live video. | Correct units, timestamps, direction and frames. Video load must not starve control. |
-| 2 | Use the [shared launch](../../scripts/common/autonomy.launch.py) for EKF, RTAB-Map, terrain and Nav2 preview. Add marker detection explicitly if required. | Wheel calibration, map and obstacles agree with the measured scene. Nav2 stays inactive or preview-only. Record CPU, memory, thermals and command gaps. |
+| 2 | Use the [shared launch](../../Bringup/launch/autonomy.launch.py) for EKF, RTAB-Map, terrain and Nav2 preview. Add marker detection explicitly if required. | Wheel calibration, map and obstacles agree with the measured scene. Nav2 stays inactive or preview-only. Record CPU, memory, thermals and command gaps. |
 | 3 | Introduce a small rover_bringup package around the working launch paths and extract shared supervisor logic. Keep separate physical and simulation adapters. | Gazebo still drives locally. One motion authority, confirmed stops during handover, verified limits and a commissioned velocity-to-wheel conversion precede physical navigation. |
 | 4 | Add missions, then optional Wi-Fi and a shared simulation gateway on a distinct local port. | Wrong-environment connections rejected. Loss of operator control stops and disarms both modes initially. Validate each transport independently. |
 | 5 | Add systemd startup, logs and pinned releases. | Cold boot stays disarmed without the GUI. Rehearse rollback. Only promote a revision after the matching GUI and firmware have been recorded. |

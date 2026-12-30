@@ -4,7 +4,29 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 host="${JETSON_HOST:-orin}"
 destination=Desktop/SAKHR/Autonmous
+usage() {
+    cat <<'HELP'
+Laptop: ./scripts/deployment/deploy.sh [action]   (JETSON_HOST defaults to orin)
+  info                      Inspect OS, Docker permissions and USB
+  install                   Transfer clean HEAD and build, no service startup (default)
+  telemetry                 Read-only drive feedback
+  telemetry --board NAME    One enabled STM from Hardware/micro_ros/boards.yaml
+  telemetry --all           All enabled boards, one serial agent per device
+  manual                    Drive board only, disarmed, 20 RPM cap
+  status | logs | enter     Inspect the project or enter its ROS shell
+  stop                      Stop the project after disarming
+Close the GUI and stop the project before switching sessions.
+HELP
+}
+if (( $# > 1 )); then
+    if [[ $1 != telemetry ]] || ! { [[ $# == 2 && $2 == --all ]] ||
+        [[ $# == 3 && $2 == --board && $3 =~ ^[a-z][a-z0-9_]*$ && $3 != all ]]; }; then
+        usage >&2
+        exit 2
+    fi
+fi
 case "${1:-install}" in
+    -h|--help) usage; exit 0 ;;
     info)
         exec ssh -T -- "$host" 'bash -s' <<'INFO'
 uname -m
@@ -31,10 +53,10 @@ INFO
     status|logs|stop|telemetry|manual|enter)
         options=()
         if [[ $1 == enter ]]; then options=(-t); fi
-        exec ssh "${options[@]}" -- "$host" "cd ~/$destination && exec bash scripts/jetson/rover.sh $1"
+        exec ssh "${options[@]}" -- "$host" "cd ~/$destination && exec bash scripts/jetson/rover.sh $*"
         ;;
     install) ;;
-    *) echo 'Usage: deploy.sh [info|install|telemetry|manual|stop|status|logs|enter]' >&2; exit 2 ;;
+    *) usage >&2; exit 2 ;;
 esac
 if [[ -n "$(git status --porcelain)" ]]; then
     echo 'Commit or resolve local changes first. Only the selected Git revision is deployed.' >&2

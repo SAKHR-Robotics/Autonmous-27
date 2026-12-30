@@ -17,4 +17,6 @@ remote="$(ssh -S "$folder/master" -- "$host" 'test -S "$HOME/.shakhr/run/drive.s
     exit 1
 }
 ssh -S "$folder/master" -O forward -L "$folder/drive.sock:$remote" -- "$host"
-bash "$gui/RUN_GUI.sh" --jetson-socket "$folder/drive.sock"
+args=(--jetson-socket "$folder/drive.sock")
+if [[ "${1:-}" == diagnostics ]]; then args+=(--diagnostics); fi
+bash "$gui/RUN_GUI.sh" "${args[@]}"

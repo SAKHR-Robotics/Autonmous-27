@@ -1,0 +1,35 @@
+{
+  "drive": {
+    "enabled": true,
+    "label": "Drive & drill",
+    "agent": "rover_drive_agent",
+    "device": "/dev/serial/by-id/usb-STMicroelectronics_STM32_Virtual_ComPort_366735643133-if00",
+    "baudrate": 115200,
+    "client": "/T_DBlackPill",
+    "topic": "/wheel_state",
+    "type": "std_msgs/msg/Float32MultiArray",
+    "timeout_s": 0.30
+  },
+  "steering": {
+    "enabled": false,
+    "label": "Steering",
+    "agent": "rover_steering_agent",
+    "device": null,
+    "baudrate": 115200,
+    "client": "/steering_node",
+    "topic": "/steer_state",
+    "type": "std_msgs/msg/Float32MultiArray",
+    "timeout_s": 0.30
+  },
+  "imu": {
+    "enabled": false,
+    "label": "IMU",
+    "agent": "rover_imu_agent",
+    "device": null,
+    "baudrate": 115200,
+    "client": "/imu_node",
+    "topic": "/imu/data",
+    "type": "sensor_msgs/msg/Imu",
+    "timeout_s": 0.30
+  }
+}

@@ -4,9 +4,9 @@ FROM ros:jazzy AS runtime
 # Headless first deployment. Sources are mounted read-only from a Git release.
 FROM runtime AS jetson-drive
 ENV RMW_IMPLEMENTATION=rmw_fastrtps_cpp FASTDDS_BUILTIN_TRANSPORTS=UDPv4
-ENV PYTHONPATH=/workspace/scripts/deployment PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONPATH=/workspace:/workspace/Supervisor:/workspace/Hardware/boards/hv_d PYTHONDONTWRITEBYTECODE=1
 WORKDIR /workspace
-CMD ["python3", "-u", "scripts/jetson/gateway.py"]
+CMD ["python3", "-u", "Communication/gateway.py"]
 
 # Keep the existing default desktop build and its dependency set.
 FROM runtime AS desktop

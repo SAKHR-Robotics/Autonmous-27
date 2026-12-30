@@ -40,7 +40,7 @@ def setup(context):
         guard = ExecuteProcess(cmd=[sys.executable, '-m', 'rover_supervisor.simulation',
                                     '--ros-args', '-p', 'use_sim_time:=true'],
                                cwd=os.path.join(ws_root, 'Supervisor'), output='screen')
-        shared = os.path.join(ws_root, 'scripts', 'common', 'autonomy.launch.py')
+        shared = os.path.join(ws_root, 'Bringup', 'launch', 'autonomy.launch.py')
         stack.append(IncludeLaunchDescription(
             PythonLaunchDescriptionSource(shared),
             launch_arguments={'rover_environment': 'simulation'}.items()))

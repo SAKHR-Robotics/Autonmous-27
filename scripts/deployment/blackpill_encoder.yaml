@@ -1,6 +1,1 @@
-encoder_ticks_to_odom:
-  ros__parameters:
-    # Approximate BlackPill Hall resolution. Confirm against a full wheel turn.
-    ticks_per_revolution: 90
-    wheel_radius: 0.128
-    track_width: 0.71044
+../../Hardware/boards/hv_d/encoder_config.yaml

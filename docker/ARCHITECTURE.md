@@ -1,6 +1,8 @@
 # Runtime environment / docker
 
-The base image supplies Jazzy, Nav2, Gazebo, RTAB-Map and perception dependencies. The GUI layer adds operator libraries. Development mounts /workspace and the external GUI. One-shot GUI sessions use a separate build.
+The desktop stage supplies Jazzy, Nav2, Gazebo, RTAB-Map and perception dependencies. The GUI layer adds operator libraries. Development mounts /workspace and the external GUI. One-shot GUI sessions use a separate build.
+
+The [Jetson target](compose.jetson.yaml) runs a headless gateway with isolated micro-ROS agents. Use the [deployment guide](../scripts/deployment/README.md).
 
 ## Contents
 

@@ -1,30 +1,52 @@
 #!/usr/bin/env bash
-# Desktop selector and shortcuts. Keep the old --rover shortcut.
+# Laptop entry point. A connection failure never selects another environment.
 set -eu
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-case "${1:-}" in
-    jetson) exec "$scripts/deployment/connect.sh" ;;
-    simulation) shift; exec "$scripts/simulation/start.sh" "$@" ;;
-    physical) shift; exec "$scripts/deployment/start.sh" "$@" ;;
-    ""|--rover)
-        source "$scripts/common/desktop.sh"
-        result=0
-        ROVER_ROS_DOMAIN_ID=0 python3 "$scripts/deployment/drive_session.py" \
-            "$DOCKER_DIR/compose.gui.yaml" || result=$?
-        # The selector exits with 43 after choosing Gazebo, releasing the USB socket.
-        if [[ "$result" == 43 ]]; then
-            exec "$scripts/simulation/start.sh"
-        fi
-        exit "$result"
-        ;;
-    -h|--help) ;;
-    *) echo "Unknown mode: $1" >&2; exit 2 ;;
-esac
-cat <<'HELP'
-Usage: scripts/launch_rover.sh [simulation|physical|jetson]
-  no arguments              Open the desktop selector
-  jetson                    Open the GUI over SSH (JETSON_HOST defaults to orin)
-  simulation [--world FILE] Start supervised Gazebo on domain 175
-  physical [manual|monitor] Start local USB control disarmed on domain 0
-                            Monitor adds mapping and Nav2 preview only
+usage() {
+    cat <<'HELP'
+SAKHR  |  Laptop commands from Autonmous_Ws
+  ./scripts/launch_rover.sh                       Choose a session
+  ./scripts/launch_rover.sh simulation [--world FILE]  Gazebo + GUI, domain 175
+  ./scripts/launch_rover.sh bench [manual|monitor]     Local USB, domain 0
+  ./scripts/launch_rover.sh jetson                Connect to the active Jetson session
+  ./scripts/launch_rover.sh diagnostics           Require a telemetry-only Jetson
+  ./scripts/launch_rover.sh test PROFILE          rover | slam | perception | planning | full
+  ./scripts/deployment/deploy.sh --help          Install and manage Jetson services
+  ./scripts/run_docker.sh                        Open the development container
+  ./scripts/enter_docker.sh                      Join the development container
+The old physical shortcut still means local USB. Exit the dashboard to switch.
 HELP
+}
+
+case "${1:-}" in
+    -h|--help) usage; exit 0 ;;
+    ""|--rover)
+        result=0
+        gui="${ROVER_GUI_DIR:-$(cd "$scripts/../../.." && pwd)/GUI}"
+        if [[ -x "$gui/.venv/bin/python" ]]; then
+            bash "$gui/RUN_GUI.sh" --choose-session || result=$?
+        else
+            source "$scripts/common/desktop.sh"
+            docker compose -f "$DOCKER_DIR/compose.gui.yaml" run --rm -T gui_teleop \
+                /usr/bin/python3 /gui/control_station.py --choose-session || result=$?
+        fi
+        case "$result" in
+            40) set -- bench manual ;;
+            41) set -- bench monitor ;;
+            43) set -- simulation ;;
+            44) set -- jetson ;;
+            45) set -- diagnostics ;;
+            *) exit "$result" ;;
+        esac ;;
+esac
+mode=$1
+shift
+case "$mode" in
+    jetson|diagnostics)
+        if (( $# )); then usage >&2; exit 2; fi
+        exec "$scripts/deployment/connect.sh" "$mode" ;;
+    simulation) exec "$scripts/simulation/start.sh" "$@" ;;
+    physical|bench) exec "$scripts/bench/start.sh" "$@" ;;
+    test) exec "$scripts/testing/run.sh" "$@" ;;
+    *) usage >&2; exit 2 ;;
+esac

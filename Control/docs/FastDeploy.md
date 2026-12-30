@@ -1,6 +1,6 @@
 # FastDeploy — laptop manual drive
 
-Choose **Physical rover · Manual** for bench driving and drilling. The [launcher guide](../../scripts/README.md) also covers competition monitoring and supervised Gazebo.
+Choose **USB bench · Manual** for bench driving and drilling. The [launcher guide](../../scripts/README.md) also covers competition monitoring and supervised Gazebo.
 
 ## Start a session
 
@@ -11,7 +11,7 @@ cd ~/Desktop/PROJECTS/SHAKHR/Autonmous-27/Autonmous_Ws
 bash scripts/launch_rover.sh
 ```
 
-1. Connect the Black Pill by USB-C and choose **Physical rover · Manual** on domain 0. Close and relaunch to switch.
+1. Connect the Black Pill by USB-C and choose **USB bench · Manual** on domain 0. Close and relaunch to switch.
 2. Wait for automatic connection. Use **CONNECT DRIVE** to retry. The host starts the serial Agent or borrows a matching running `rover_drive_agent`. No motor commands are needed to see feedback.
 3. Check **Supervisor · Drive OK** in the footer, **Drive live**, **STM DISARMED** and four stopped wheels under **Motors**. Check **Sensors → Drive Encoders** for ticks. Check supply voltages separately.
 4. Return to **Drive**. Speed starts at **10%** (20 RPM). Arm with the controls released. Wait for **STM ARMED** before briefly holding W with all wheels elevated. Release and verify each wheel's direction and stop. The positive RPM convention still needs confirmation on the mounted rover.
@@ -33,13 +33,13 @@ The slider selects a target. Full scale matches the STM command mapping, and act
 
 ## What Connect starts
 
-The desktop [session manager](../../scripts/deployment/drive_session.py) owns a private socket for this GUI instance. It opens the mapped serial device only on Connect. Disconnect and exit stop only the Agent this session created. A borrowed Agent remains running. If a manually launched Agent lost its serial connection, close that Agent in its own terminal before reconnecting. The GUI never mounts the Docker socket.
+The desktop [session manager](../../scripts/bench/drive_session.py) owns a private socket for this GUI instance. It opens the mapped serial device only on Connect. Disconnect and exit stop only the Agent this session created. A borrowed Agent remains running. If a manually launched Agent lost its serial connection, close that Agent in its own terminal before reconnecting. The GUI never mounts the Docker socket.
 
-The three STM indicators track fresh ROS feedback from the expected clients in [boards.json](../../Supervisor/rover_supervisor/boards.json). Steering and Sensors are not configured yet. Connect starts only the drive Agent.
+The three STM indicators track fresh ROS feedback from the expected clients in [the shared registry](../../Hardware/micro_ros/boards.yaml). Steering and IMU start disabled. Connect starts only the drive Agent.
 
 The drive board defaults to the previously observed USB serial `366735643133`. On a replacement board, identify its unique symlink with `ls -l /dev/serial/by-id/` and set `ROVER_DRIVE_DEVICE` to that full path before launching. Avoid selecting by port order when multiple boards are connected.
 
-The [manual bridge](../../scripts/deployment/blackpill_bridge.py) runs on the GUI ROS worker as `/manual_drive_bridge`. It receives local requests and reports acknowledged state. The existing simulation guard stays on the Gazebo path.
+The [manual bridge](../../Hardware/boards/hv_d/blackpill_bridge.py) runs on the GUI ROS worker as `/manual_drive_bridge`. It receives local requests and reports acknowledged state. The existing simulation guard stays on the Gazebo path.
 
 | Topic | Direction at STM #1 | Payload |
 |---|---|---|

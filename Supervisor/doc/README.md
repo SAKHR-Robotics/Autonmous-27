@@ -24,11 +24,11 @@ This profile uses local same-host time and an ordered request topic. The propose
 
 ## Stage 0 · automatic observer
 
-Start the GUI with `bash scripts/launch_rover.sh` and choose either physical view. The standalone domain 174 simulator remains available with `bash Control/scripts/run_gui_docker.sh --profile gazebo-teleop`. The [GUI session](../rover_supervisor/gui_session.py) opens inside the existing container on the selected domain. It listens to `/supervisor/state` independently of the drive and camera links. After one second of discovery with no publisher it starts the [supervisor node](../rover_supervisor/node.py). If a publisher is already present, the GUI follows its status and flags conflicting or incompatible reports.
+Start the GUI with `bash scripts/launch_rover.sh` and choose either USB bench view. The standalone domain 174 simulator remains available with `bash Control/scripts/run_gui_docker.sh --profile gazebo-teleop`. The [GUI session](../rover_supervisor/gui_session.py) opens inside the existing container on the selected domain. It listens to `/supervisor/state` independently of the drive and camera links. After one second of discovery with no publisher it starts the [supervisor node](../rover_supervisor/node.py). If a publisher is already present, the GUI follows its status and flags conflicting or incompatible reports.
 
 ### Physical session
 
-1. Choose **Physical rover**. The footer should show **Supervisor · Starting** and then **Waiting for drive** on domain 0.
+1. Choose **USB bench · Manual**. The footer should show **Supervisor · Starting** and then **Waiting for drive** on domain 0.
 2. Wait for the automatic connection and stay disarmed. Expect **Drive OK** once feedback and command endpoints are valid.
 3. Hover over the badge or open **Sensors → ROS Diagnostics** for board health, measured motion, ARM acknowledgment and endpoint warnings.
 4. Disconnect while disarmed. The supervisor keeps listening for a reconnect. Closing the dashboard stops the GUI-owned session and leaves an external supervisor running.
@@ -49,9 +49,9 @@ The node publishes reliable `std_msgs/msg/String` JSON on `/supervisor/state` at
 
 ### Adding a board
 
-Edit [boards.json](../rover_supervisor/boards.json) after the embedded team confirms each interface. Drive is STM #1. Steering (STM #2) and sensors (STM #3) start disabled. Give each board a unique expected Agent name, absolute client node name and dedicated feedback topic. Supply the ROS message type and a positive timeout in seconds, then enable that entry and restart the observer. The message package must be installed in the image.
+Edit the [shared registry](../../Hardware/micro_ros/boards.yaml) after confirming each firmware interface. STM 1 handles drive and drill. STM 2 steering and STM 3 IMU start disabled. The original boards.json is a compatibility link. Follow the [agent guide](../../Hardware/micro_ros/README.md) and restart the session after changing the registry.
 
-The registry describes expectations. The observer detects client traffic, not the USB cable or Agent process itself. Extra boards report freshness independently and cannot block today's manual path. Each future host-managed Agent needs its own stable USB by-id mapping. The existing drive session still starts and stops only its own Agent.
+The laptop USB observer detects client traffic. Its host manages only the drive agent. Jetson telemetry can launch one agent per enabled device and reports board health through the gateway. Additional telemetry cannot authorize motion.
 
 ### Simulation preview
 
@@ -73,7 +73,7 @@ Validate the simulation handover and lifecycle checks before moving control to t
 
 ## Handoff from the laptop bench
 
-The local USB GUI owns a single [manual bridge](../../scripts/deployment/blackpill_bridge.py) on its ROS worker thread. The host starts the drive Agent on demand. Keep this boundary when migrating to the Jetson. Replace local button requests with supervisor-approved requests and a monitored operator heartbeat. The bridge remains the only publisher of `/drive/arm`, `/wheel_cmd`, `/DrillHub` and `/DrillOgar`. Confirm authorization from `/wheel_state[22]` and require deliberate rearming after faults. Move USB management to the Jetson with separate device identities and independent readiness for drive, steering and sensors. These are future changes.
+The local USB GUI owns a single [manual bridge](../../Hardware/boards/hv_d/blackpill_bridge.py) on its ROS worker thread. The host starts the drive Agent on demand. Keep this boundary when migrating to the Jetson. Replace local button requests with supervisor-approved requests and a monitored operator heartbeat. The bridge remains the only publisher of `/drive/arm`, `/wheel_cmd`, `/DrillHub` and `/DrillOgar`. Confirm authorization from `/wheel_state[22]` and require deliberate rearming after faults. The Jetson already manages USB identities separately. A physical mission supervisor remains future work.
 
 ## Ownership and deployment boundary
 

@@ -5,6 +5,8 @@ mocks, synthetic datasets and mocked launch entry points. Each executable harnes
 is a ROS 2 package; grouping directories and documentation need no package of
 their own. Production modules remain separate ROS 2 packages.
 
+Use the [laptop runner](../scripts/testing/README.md) from Autonmous_Ws. For example, `./scripts/launch_rover.sh test perception --dry-run` prints the command for the perception fixture.
+
 ## Working rules
 
 1. **Keep dependencies one-way.** Test packages may depend on production packages.

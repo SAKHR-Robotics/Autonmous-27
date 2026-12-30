@@ -6,7 +6,7 @@ The detailed architecture, interfaces, and implementation checklist are in [CONT
 
 ## Jetson manual drive
 
-[The gateway](../scripts/jetson/gateway.py) mixes signed drive and yaw inputs and applies a 20 RPM ceiling before calling the same [bridge](../scripts/deployment/blackpill_bridge.py) as the USB bench. It preserves endpoint checks, neutral drill output, ARM acknowledgement and reversal handling. The GUI calculates wheel targets for display only in this mode. Start with [read-only feedback and bench acceptance](../General_Docs/4-Hardware/README.md#jetson-migration).
+[The gateway](../Communication/gateway.py) mixes signed drive and yaw inputs and applies a 20 RPM ceiling before calling the same [bridge](../Hardware/boards/hv_d/blackpill_bridge.py) as the USB bench. It preserves endpoint checks, neutral drill output, ARM acknowledgement and reversal handling. The GUI calculates wheel targets for display only in this mode. Start with [read-only feedback and bench acceptance](../General_Docs/4-Hardware/README.md#jetson-migration).
 
 ## Phases and current status
 
@@ -36,7 +36,7 @@ Control/
     └── control_guide.html       # Earlier skid-steer reference
 ```
 
-The GUI stays in the sibling `SHAKHR/GUI/` directory. It is not copied into this workspace. These Control scripts run from source; no new ROS package has been introduced yet. The physical GUI imports the manual drive bridge from [scripts/deployment](../scripts/deployment/blackpill_bridge.py).
+The GUI stays in the sibling `SHAKHR/GUI/` directory. It is not copied into this workspace. These Control scripts run from source; no new ROS package has been introduced yet. The physical GUI imports the manual drive bridge from [Hardware/boards/hv_d](../Hardware/boards/hv_d/blackpill_bridge.py).
 
 ## Phase 1: launch the existing GUI with Gazebo
 

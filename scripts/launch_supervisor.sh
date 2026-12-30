@@ -11,5 +11,5 @@ exec docker run --rm --init --pull=never --network=host --ipc=host \
     --name "sakhr_supervisor_$1" \
     -e ROS_DOMAIN_ID="$domain" -e RMW_IMPLEMENTATION=rmw_fastrtps_cpp \
     -e FASTDDS_BUILTIN_TRANSPORTS=UDPv4 \
-    -v "$root/Supervisor:/supervisor:ro" -w /supervisor autonomous27:gui \
+    -v "$root:/workspace:ro" -w /workspace/Supervisor autonomous27:gui \
     bash -c 'source /opt/ros/jazzy/setup.bash && exec /usr/bin/python3 -m rover_supervisor.node --ros-args -p environment:="$1"' _ "$1"

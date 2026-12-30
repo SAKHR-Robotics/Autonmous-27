@@ -1,85 +1,35 @@
-# Rover launchers
+# Operator commands
 
-From the laptop desktop in Autonmous_Ws, run `bash scripts/launch_rover.sh` for the selector or use a direct command below. The old `launch_new_gui.sh` shortcut still opens the selector. Close the dashboard and relaunch to change modes.
+Use the laptop host terminal in `~/Desktop/PROJECTS/SHAKHR/Autonmous-27/Autonmous_Ws`. Run `./scripts/launch_rover.sh` to choose a session or `./scripts/launch_rover.sh --help` for shortcuts. Close the dashboard before switching. No connection failure selects a different environment.
 
-| Desktop command | Equivalent direct script |
+| Laptop command | What starts |
 |---|---|
-| `./scripts/launch_rover.sh simulation` | `./scripts/simulation/start.sh` |
-| `./scripts/launch_rover.sh physical manual` | `./scripts/deployment/start.sh manual` |
-| `./scripts/launch_rover.sh physical monitor` | `./scripts/deployment/start.sh monitor` |
-
-Both physical commands use the laptop USB port and connect automatically. They require the sibling GUI checkout with `--physical-mode` support. Follow the [bench procedure](../Control/docs/FastDeploy.md) before connecting. The selector calls monitoring “Physical rover · Autonomous”.
-
-| Mode | Automatic startup |
-|---|---|
-| Physical rover · Manual | Domain 0, USB micro-ROS Agent, physical observer, drive and drill bridge. Starts disarmed on Drive. |
-| Physical rover · Autonomous | Domain 0, same physical session plus [competition modules](deployment/competition.launch.py). Opens Mission map with local waypoints and manual motor control. |
-| Simulation · Gazebo | Domain 175, [supervised simulation](../Supervisor/doc/README.md), manual and autonomous operation. No USB session. |
-
-Competition runs on the laptop with wall time. It builds and starts wheel odometry, slip detection, EKF, RTAB-Map, terrain perception, obstacle bridging and Nav2. Provide live IMU, RGB-D, camera calibration, point cloud and sensor transforms on domain 0. Confirm the [estimated wheel resolution](deployment/blackpill_encoder.yaml) before relying on distance. Nav2 starts inactive and its output is isolated on `/competition/velocity_preview`. The physical supervisor is read-only. Physical mission execution still requires a hardware motion supervisor and commissioning.
-
-For individual development launchers, use `bash scripts/run_docker.sh` on the host, then `bld` and `sros` in /workspace. Use `bash scripts/enter_docker.sh` for additional shells. Avoid starting duplicates of managed modules.
-
-## Shared ROS 2 code
-
-Supervised Gazebo and physical monitoring use the same [package list](common/build_overlay.sh) and [autonomy launch](common/autonomy.launch.py). Change shared algorithms in SLAM, Perception and PathPlanning once. Each container builds a private overlay. Only Gazebo builds the world and simulated rover packages.
-
-| Setting | Supervised Gazebo | Physical monitor |
-|---|---|---|
-| Clock and domain | Simulation, 175 | Wall time, 0 |
-| Odometry | Gazebo `/odom` | Wheel feedback → `/wheel/odom_raw` |
-| Navigation output | `/cmd_vel_auto` to simulation supervisor | `/competition/velocity_preview` |
-| Motor control | Simulation supervisor | Manual USB bridge |
-
-The shared launch also works as the entry point for a prebuilt ROS overlay without a desktop. From Autonmous_Ws in a sourced environment, use `ROS_DOMAIN_ID=0 ros2 launch ./scripts/deployment/competition.launch.py` for monitoring alone. This requires live sensor inputs and starts no GUI, USB agent or motor bridge. Do not start it alongside the managed monitor session.
+| `./scripts/launch_rover.sh simulation` | [Gazebo, GUI and supervised autonomy](simulation/README.md) on laptop domain 175. Jetson can be off. |
+| `./scripts/launch_rover.sh bench manual` | [Laptop USB](bench/README.md) on domain 0. Manual drive and drill. |
+| `./scripts/launch_rover.sh bench monitor` | Same USB session with mapping and inactive Nav2 preview. Motion remains manual. |
+| `./scripts/launch_rover.sh diagnostics` | Read-only GUI for a Jetson telemetry session. Rejects manual mode. |
+| `./scripts/launch_rover.sh jetson` | GUI for the active Jetson session over SSH. |
+| `./scripts/launch_rover.sh test planning --headless` | [Validation profile](testing/README.md), default domain 93. |
 
 ## Jetson over SSH
 
-Run from the laptop in Autonmous_Ws. The default SSH destination is `orin`. Set `JETSON_HOST=user@address` in your shell for a different target. Follow the [commissioning checklist](../General_Docs/4-Hardware/README.md#jetson-migration) before enabling motion.
+Use [deployment](deployment/README.md) from the laptop. The [Jetson manager](jetson/README.md) runs remotely. Start with the [commissioning checklist](../General_Docs/4-Hardware/README.md#jetson-migration). Keep actuator power isolated during first telemetry.
 
-| Command | Effect |
+| Laptop command | Effect |
 |---|---|
-| `./scripts/deployment/deploy.sh info` | Inspect the remote system, Docker and serial identities. |
-| `./scripts/deployment/deploy.sh` | Install the clean Git HEAD snapshot, pull the agent and build on the Orin. Leaves services stopped. |
-| `./scripts/deployment/deploy.sh telemetry` | Start the subscriber-only gateway and agent. |
-| `./scripts/launch_rover.sh jetson` | Forward the private Unix socket over SSH and open the sibling GUI locally. Closing the GUI closes the tunnel. |
-| `./scripts/deployment/deploy.sh stop` | Tear down only the Jetson Compose project after disarming. |
-| `./scripts/deployment/deploy.sh manual` | Start a new disarmed session with the manual bridge and neutral drill. |
-| `./scripts/deployment/deploy.sh status` | Show release, service state and recent gateway messages. |
-| `./scripts/deployment/deploy.sh logs` | Show recent agent and drive logs. |
-| `./scripts/deployment/deploy.sh enter` | Open a ROS shell in the running drive container. |
+| `./scripts/deployment/deploy.sh info` | Check architecture, Docker access and USB identities |
+| `./scripts/deployment/deploy.sh install` | Transfer the clean committed ROS workspace and build on the Orin. Leave services stopped |
+| `./scripts/deployment/deploy.sh telemetry` | Read drive feedback. Add `--board NAME` for one board or `--all` for every enabled board |
+| `./scripts/deployment/deploy.sh manual` | Start disarmed with only the drive agent, 20 RPM ceiling and neutral drill |
+| `./scripts/deployment/deploy.sh status` | Inspect the release and containers. Use `logs` for output or `enter` for a ROS shell |
+| `./scripts/deployment/deploy.sh stop` | Stop the Jetson project after disarming and closing the GUI |
 
-On the Jetson, `cd ~/Desktop/SAKHR/Autonmous` and use `./scripts/jetson/rover.sh status` or the same service actions. Switching from telemetry to manual requires a stop. The standalone selector still serves local sessions. Never use the local USB launcher to connect to the Jetson.
+## Shared ROS 2 code
 
-## Deployment · laptop USB
+[Common helpers](common/README.md) prepare the desktop and build private overlays. [Bringup](../Bringup/README.md) routes the same autonomy modules to simulated or real sensor inputs. The Jetson release currently runs hardware telemetry or manual drive. It does not start physical autonomy.
 
-Both physical modes use these components automatically.
+For [development](../docker/README.md), open `bash scripts/run_docker.sh` and join with `bash scripts/enter_docker.sh`. The optional `launch_supervisor.sh physical|simulation` runs the standalone observer on domain 0 or 174. Avoid duplicating the managed observer.
 
-| File | Responsibility |
-|---|---|
-| [deployment/drive_session.py](deployment/drive_session.py) | Runs on the host. Opens the Docker GUI selector and waits for Connect. Starts or reuses a matching serial micro-ROS Agent on domain 0. Stops only its own Agent on disconnect or exit. |
-| [deployment/blackpill_bridge.py](deployment/blackpill_bridge.py) | Imported by the physical GUI inside Docker. Checks feedback and command ownership, handles the arm acknowledgment, sends four RPM targets, and reports wheel feedback and faults. |
+## Compatibility
 
-## Simulation · inside Docker
-
-The launchers live in `scripts/simulation/`. Links at their previous paths keep older commands and Docker aliases working.
-
-| Command | Purpose |
-|---|---|
-| `bash scripts/simulation/launch_world_and_rover.sh` | Mars Yard and MarsRover1 with TF left to SLAM. No world prompt. |
-| `bash scripts/simulation/launch_world_and_rover.sh --mode test` | Empty sensor world with standalone GUI and manual guard. Run alone. |
-| `bash scripts/simulation/launch_world_and_rover.sh --mode validate` | Empty sensor world with standalone TF. Supports `--steering independent`. |
-| `bash scripts/simulation/launch_slam.sh --mode prod --use-sim-time true` | SLAM against live Gazebo sensors. |
-| `bash scripts/simulation/launch_perception.sh --mode prod --use-sim-time true` | Perception against Gazebo images. |
-| `bash scripts/simulation/launch_planning.sh --mode prod --use-sim-time true` | Navigation once map, transforms, odometry and obstacle data are ready. |
-| `bash scripts/simulation/launch_system.sh full` | Separate integrated validation session in the empty fixture. See [profiles](../testing/validation_bringup/README.md). |
-
-The combined launcher replaces launch_sim, separate world and spawn wrappers, and the testing launcher. Stop sessions with Ctrl+C. Avoid starting the same module from both the GUI and terminal. Until arbitration is implemented, never run the manual guard alongside Nav2 in the same domain.
-
-## Deployment requirements
-
-Simulation uses Gazebo time and simulated sensors. A module's `prod` flag selects its live pipeline and does not deploy hardware. The validation profiles are independent of the proposed supervisor.
-
-The Jetson manual release does not start cameras, navigation, a physical mission supervisor or automatic boot services.
-
-Runtime mode selection and lifecycle control are available in supervised simulation. See the [GUI guide](../../../GUI/README.md).
+`launch_new_gui.sh` forwards to the selector. `physical manual|monitor` still means laptop USB. Older deployment paths for USB scripts, bridge and calibration, the former common autonomy launch, the old Jetson gateway path and top-level simulation shortcuts are links. Edit the canonical files in bench, Hardware, Bringup, Communication and simulation.
