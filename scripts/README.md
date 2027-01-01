@@ -1,17 +1,15 @@
 # Operator commands
 
-Use the laptop host terminal in `~/Desktop/PROJECTS/SHAKHR/Autonmous-27/Autonmous_Ws`. Run `./scripts/launch_rover.sh` to choose a session or `./scripts/launch_rover.sh --help` for shortcuts. Close the dashboard before switching. No connection failure selects a different environment.
+Run commands from `Autonmous_Ws`. Launch the GUI in another laptop terminal. Use explicit targets when more than one backend is present.
 
-| Laptop command | What starts |
+| Command | Purpose |
 |---|---|
-| `./scripts/launch_rover.sh simulation --rocker` | Standalone [rocker and four-wheel steering](simulation/README.md#articulated-rover-on-the-laptop) on domain 174. |
-| `./scripts/launch_rover.sh simulation` | [Gazebo, GUI and supervised autonomy](simulation/README.md) on laptop domain 175. Jetson can be off. |
-| `./scripts/launch_rover.sh 4ws` | [Standalone wheel controls](simulation/README.md) in Gazebo on domain 174 by default. |
-| `./scripts/launch_rover.sh bench manual` | [Laptop USB](bench/README.md) on domain 0. Manual drive and drill. |
-| `./scripts/launch_rover.sh bench monitor` | Same USB session with mapping and inactive Nav2 preview. Motion remains manual. |
-| `./scripts/launch_rover.sh diagnostics` | Read-only GUI for a Jetson telemetry session. Rejects manual mode. |
-| `./scripts/launch_rover.sh jetson` | GUI for the active Jetson session over SSH. |
-| `./scripts/launch_rover.sh test planning --headless` | [Validation profile](testing/README.md), default domain 93. |
+| `./scripts/launch_rover.sh simulation` | Laptop [Mars Yard and one articulated rover](simulation/README.md), domain 175. The old 4ws and --rocker shortcuts select the same backend. |
+| `./scripts/launch_rover.sh physical` | On the hardware host, start enabled agents, disarmed drive and the processing manager. |
+| `../../GUI/launch_gui.sh local-simulation` | Connect to local Gazebo. Use `local-physical` for local USB or `jetson` for the remote rover. |
+| `./scripts/launch_rover.sh status` | Inspect backend containers on this host. |
+| `./scripts/launch_rover.sh stop simulation` | Stop after disarming. Use `stop physical` on the hardware host. |
+| `./scripts/test.sh --help` | List [module tests](testing/README.md), telemetry and [USB bench](bench/README.md) options. |
 
 ## Jetson over SSH
 
@@ -29,7 +27,7 @@ Use [deployment](deployment/README.md) from the laptop. The [Jetson manager](jet
 
 ## Shared ROS 2 code
 
-[Common helpers](common/README.md) prepare the desktop and build private overlays. [Bringup](../Bringup/README.md) routes the same autonomy modules to simulated or real sensor inputs. The Jetson release currently runs hardware telemetry or manual drive. It does not start physical autonomy.
+[Common helpers](common/README.md) prepare the desktop and build private overlays. [Bringup](../Bringup/README.md) routes the same autonomy modules to simulated or real sensor inputs. The physical backend runs optional processing on demand. Motion remains manual.
 
 For [development](../docker/README.md), open `bash scripts/run_docker.sh` and join with `bash scripts/enter_docker.sh`. The optional `launch_supervisor.sh physical|simulation` runs the standalone observer on domain 0 or 174. Avoid duplicating the managed observer.
 

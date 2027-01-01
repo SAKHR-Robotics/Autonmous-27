@@ -20,7 +20,7 @@ services:
       ROVER_GUI_DIR: /gui
     volumes:
       - ..:/workspace:ro
-      - ../../../GUI:/gui:ro
+      - ${ROVER_GUI_DIR:-../../../GUI}:/gui:ro
       - /tmp/.X11-unix:/tmp/.X11-unix:ro
       - ${XAUTHORITY:?Set XAUTHORITY to your desktop Xauthority file}:/tmp/rover.xauthority:ro
       - /dev/dri:/dev/dri

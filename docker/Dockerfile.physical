@@ -1,0 +1,19 @@
+# Native Jazzy overlay for the physical module supervisor. No Gazebo or Qt GUI.
+FROM ros:jazzy
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential cmake python3-colcon-common-extensions python3-opencv python3-scipy \
+    python3-sklearn python3-yaml ros-jazzy-robot-state-publisher ros-jazzy-robot-localization \
+    ros-jazzy-rtabmap-ros ros-jazzy-navigation2 ros-jazzy-nav2-bringup ros-jazzy-vision-msgs \
+    ros-jazzy-cv-bridge ros-jazzy-image-transport ros-jazzy-rosbag2 \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY SLAM/rover_slam rover_slam
+COPY Perception/terrain_geometry terrain_geometry
+COPY Perception/terrain_geometry_msgs terrain_geometry_msgs
+COPY Perception/marker_detection marker_detection
+COPY Perception/marker_detection_msgs marker_detection_msgs
+COPY PathPlanning/erc_path_planner erc_path_planner
+RUN bash -ec 'source /opt/ros/jazzy/setup.bash && MAKEFLAGS=-j2 colcon build --executor sequential --install-base /opt/rover --cmake-args -DBUILD_TESTING=OFF'
+ENV PYTHONDONTWRITEBYTECODE=1 RMW_IMPLEMENTATION=rmw_fastrtps_cpp FASTDDS_BUILTIN_TRANSPORTS=UDPv4
+WORKDIR /workspace
+CMD ["bash", "-ec", "source /opt/rover/setup.bash && exec ros2 launch /workspace/Bringup/launch/physical.launch.py"]

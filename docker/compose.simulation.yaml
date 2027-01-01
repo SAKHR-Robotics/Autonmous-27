@@ -1,0 +1,25 @@
+name: sakhr-simulation
+services:
+  backend:
+    image: autonomous27:gui
+    init: true
+    network_mode: host
+    ipc: host
+    environment:
+      DISPLAY: ${DISPLAY}
+      XAUTHORITY: /tmp/rover.xauthority
+      QT_X11_NO_MITSHM: '1'
+      ROS_DOMAIN_ID: '175'
+      RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+      ROVER_WORLD: ${ROVER_WORLD}
+      ROVER_UID: ${ROVER_UID}
+      ROVER_GID: ${ROVER_GID}
+    volumes:
+      - ..:/workspace:ro
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+      - ${XAUTHORITY}:/tmp/rover.xauthority:ro
+      - /dev/dri:/dev/dri
+      - ${HOME}/.shakhr/simulation:/run/shakhr
+      - ${HOME}/.shakhr/data/simulation:/data
+    working_dir: /tmp/gui_ws
+    command: ["bash", "/workspace/scripts/simulation/backend.sh"]

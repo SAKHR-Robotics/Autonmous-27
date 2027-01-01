@@ -92,8 +92,8 @@ class Drive:
         self.received = -math.inf
         self.bridge = None
         self.devices = json.loads(os.environ['BOARD_DEVICES'])
-        if not self.devices or (mode == 'manual' and set(self.devices) != {'drive'}):
-            raise ValueError('Manual mode requires exactly the drive board')
+        if not self.devices or (mode == 'manual' and 'drive' not in self.devices):
+            raise ValueError('Manual mode requires the drive board')
         self.identity = ', '.join(self.devices.values())
         self.boards = BoardHealth(node, self.devices, drive_source=self)
         if mode == 'manual':

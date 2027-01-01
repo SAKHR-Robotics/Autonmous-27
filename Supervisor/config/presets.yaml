@@ -1,0 +1,4 @@
+Manual: []
+Mapping: [slam]
+Perception: [terrain, markers]
+Full autonomy: [planning, markers]

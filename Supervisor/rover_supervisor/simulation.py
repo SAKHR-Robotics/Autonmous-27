@@ -14,7 +14,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, qos_profile_sensor_data
 from rclpy.time import Time
 from sensor_msgs.msg import PointCloud2
-from std_msgs.msg import String
+from std_msgs.msg import Float64MultiArray, String
 from tf2_ros import Buffer, TransformException, TransformListener
 
 from .navigation import Navigation
@@ -29,6 +29,9 @@ class SimulationSupervisor(Node):
         if os.environ.get('ROS_DOMAIN_ID') != '175' or not self.get_parameter('use_sim_time').value:
             raise RuntimeError('Requires the supervised Gazebo domain 175 and simulation time')
         self.velocity = self.create_publisher(Twist, '/cmd_vel', 1)
+        self.wheel_output = self.create_publisher(Float64MultiArray, '/sim/wheels_guarded', 1)
+        self.wheel_sample = None
+        self.create_subscription(Float64MultiArray, '/sim/wheels_manual', self.wheel_request, 1)
         self.status = self.create_publisher(String, '/control/state', 1)
         self.nav = Navigation(self)
         self.tf = Buffer()
@@ -67,6 +70,7 @@ class SimulationSupervisor(Node):
         self.last_event = ''
         self.epoch += 1
         self.commands.clear()
+        self.wheel_sample = None
         self.last_report = NEVER
         self.get_logger().info(f'{phase} {self.mode} {reason}')
 
@@ -290,6 +294,24 @@ class SimulationSupervisor(Node):
                 self.mode = 'manual'
                 self.stop('Mission complete')
 
+    def wheel_request(self, msg):
+        values = msg.data
+        self.wheel_sample = None
+        if (self.phase == 'MANUAL' and len(values) == 8
+                and all(math.isfinite(v) and abs(v) <= (85 if i < 4 else 35)
+                        for i, v in enumerate(values))):
+            self.wheel_sample = time.monotonic(), msg
+
+    def wheel_command(self, now, velocity):
+        stamp, body = self.commands.get('manual', (NEVER, None))
+        if (self.phase == 'MANUAL' and self.wheel_sample and now - self.wheel_sample[0] < .15
+                and stamp >= self.moving_since and now - stamp <= .3 and body == (0., 0.)
+                and not velocity.linear.x and not velocity.angular.z):
+            peers = self.get_publishers_info_by_topic('/sim/wheels_manual')
+            if len(peers) == 1 and peers[0].node_namespace == '/' and peers[0].node_name == 'meseket_gui_telemetry':
+                return self.wheel_sample[1]
+        return Float64MultiArray()
+
     def output(self, now):
         out = Twist()
         if self.phase not in ('MANUAL', 'AUTONOMOUS'):
@@ -315,9 +337,15 @@ class SimulationSupervisor(Node):
         if stamp > self.clock_ns:
             self.last_clock = now
         self.clock_ns = stamp
+        if self.nav.lifecycle == 'paused' and not self.nav.manager.service_is_ready():
+            self.nav.lifecycle = 'cold'
+        if self.count_publishers('/map') != 1:
+            self.map_ok = False
         self.nav.poll(now, self.phase in ('STOPPING', 'ESTOP', 'FAULT'))
         self.update(now)
-        self.velocity.publish(self.output(now))
+        velocity = self.output(now)
+        self.velocity.publish(velocity)
+        self.wheel_output.publish(self.wheel_command(now, velocity))
         if now - self.last_report >= .095:
             self.last_report = now
             blocked = self.arm_issue(now) if self.phase in ('DISARMED', 'INITIALIZING') else ''

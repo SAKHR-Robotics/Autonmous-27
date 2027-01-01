@@ -36,9 +36,11 @@ def busy_ports():
 
 def compose(mode, selection):
     boards = load_boards(REGISTRY)
-    if mode not in ('manual', 'telemetry') or (mode == 'manual' and selection != 'drive'):
-        raise ValueError('Manual operation is restricted to the drive board')
+    if mode not in ('manual', 'telemetry') or (mode == 'manual' and selection not in ('drive', 'all')):
+        raise ValueError('Manual operation requires drive feedback')
     names = [key for key, b in boards.items() if b['enabled']] if selection == 'all' else [selection]
+    if mode == 'manual' and 'drive' not in names:
+        raise ValueError('Manual operation requires the drive board to be enabled')
     occupied = busy_ports()
     services, identities = {}, {}
     for name in names:

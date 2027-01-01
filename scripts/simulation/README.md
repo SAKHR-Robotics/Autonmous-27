@@ -1,18 +1,22 @@
 # Laptop simulation
 
-From the laptop host in Autonmous_Ws run `./scripts/launch_rover.sh simulation`. Use `--world empty_with_sensors.sdf` for the empty environment. The default supervised session uses domain 175 and starts the GUI, Gazebo, [shared autonomy](../../Bringup/README.md) and the simulation supervisor. Select Manual or Autonomous in the dashboard. Close the session before changing profiles. No Jetson or USB is required.
+From `Autonmous_Ws` on the laptop, with the [desktop image](../../docker/README.md) available, use two terminals.
 
-[start.sh](start.sh) prepares Docker. [gui_session.sh](gui_session.sh) builds inside the container and runs the managed launch. The optional `--profile gazebo-teleop` and `--profile full-sim` shortcuts use domain 174 by default. The following commands are for a separate sourced [development shell](../../docker/README.md).
+1. Start `./scripts/launch_rover.sh simulation` and wait for Gazebo and the supervisor.
+2. Open `../../GUI/launch_gui.sh local-simulation` in the other terminal.
+3. Check live odometry and the disarmed state. Select Manual for driving.
+4. Disarm and close the GUI when finished.
+5. Run `./scripts/launch_rover.sh stop simulation`.
 
 ## Articulated rover on the laptop
 
-Run `./scripts/launch_rover.sh simulation --rocker` for the [four-wheel steering model](../../Rover/my_robot_description/README.md#optional-articulated-rover). This selects standalone teleoperation on domain 174 by default. Connect ROS 2 in the GUI, select ROS Teleop and arm in simulation. The manual guard forwards body velocity to the coordinated steering controller. Close the session and run `./scripts/launch_rover.sh simulation` to return to supervised missions.
+The backend uses domain 175 and [final_world_R&A.world](../../worlds/worlds/final_world_R&A.world). Use `--world empty_with_sensors.sdf` for a blank sensor environment. The GUI reads the active world at connection time. A missing map preview leaves manual control available. Legacy `--profile` sessions use a separate combined launcher.
 
 ## Independent wheel controls
 
-Choose **Gazebo · 4WS** or run `bash scripts/launch_rover.sh 4ws`. This selects standalone Gazebo teleop. Connect ROS 2 and arm in ROS Teleop. Q/E/Z/C select FL/FR/RL/RR. Left and right arrows change the selected angle, Down centers it. On Wheels hold to apply individual targets. Release stops drive and centers steering. Use A/D on Drive to resume coordinated curves.
+Manual mode allows coordinated body velocity or individual wheels. Q/E/Z/C select FL/FR/RL/RR. Use the arrows to change steering. The Wheels tab requires hold to apply. The supervisor forwards only fresh valid wheel targets alongside neutral body input. No USB board is used.
 
-The GUI sends `Float64MultiArray` on `/sim/wheels_manual` with four steering angles (±85°, positive left) followed by four signed speeds (±35 RPM), each in FL, FR, RL, RR order. The guard forwards valid targets on `/sim/wheels_guarded` only with a fresh zero body command. Empty arrays release the override. The coordinated driver waits for fresh steering alignment before applying drive speed. No STM commands are involved.
+In **Modules → System**, start Mapping, Perception or Full autonomy as needed. A preset never arms the rover. Wait for the actual map and sensors before selecting Autonomous. The offline image cannot make navigation ready.
 
 ## Simulation · inside Docker
 

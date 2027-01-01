@@ -1,56 +1,56 @@
 #!/usr/bin/env bash
-# Laptop entry point. A connection failure never selects another environment.
+# Backend only. The laptop GUI may disconnect without stopping this session.
 set -eu
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 usage() {
     cat <<'HELP'
-SAKHR  |  Laptop commands from Autonmous_Ws
-  ./scripts/launch_rover.sh                       Choose a session
-  ./scripts/launch_rover.sh simulation [--world FILE]  Gazebo + GUI, domain 175
-  ./scripts/launch_rover.sh 4ws [--world FILE]         Independent wheel controls, domain 174
-  ./scripts/launch_rover.sh simulation --rocker       Articulated 4WS teleop, domain 174
-  ./scripts/launch_rover.sh bench [manual|monitor]     Local USB, domain 0
-  ./scripts/launch_rover.sh jetson                Connect to the active Jetson session
-  ./scripts/launch_rover.sh diagnostics           Require a telemetry-only Jetson
-  ./scripts/launch_rover.sh test PROFILE          rover | slam | perception | planning | full
-  ./scripts/deployment/deploy.sh --help          Install and manage Jetson services
-  ./scripts/run_docker.sh                        Open the development container
-  ./scripts/enter_docker.sh                      Join the development container
-The old physical shortcut still means local USB. Exit the dashboard to switch.
+./scripts/launch_rover.sh simulation [--world FILE]   Gazebo with articulated 4WS
+./scripts/launch_rover.sh physical                    Local USB, disarmed manual
+./scripts/launch_rover.sh status                      Inspect both backends
+./scripts/launch_rover.sh stop [physical|simulation]  Stop after disarming
+./scripts/deploy.sh                                   Install on Orin
+./scripts/test.sh --help                              Tests and legacy bench
+Open the separate GUI with GUI/launch_gui.sh local or jetson.
 HELP
 }
-
-case "${1:-}" in
-    -h|--help) usage; exit 0 ;;
-    ""|--rover)
-        result=0
-        gui="${ROVER_GUI_DIR:-$(cd "$scripts/../../.." && pwd)/GUI}"
-        if [[ -x "$gui/.venv/bin/python" ]]; then
-            bash "$gui/RUN_GUI.sh" --choose-session || result=$?
-        else
-            source "$scripts/common/desktop.sh"
-            docker compose -f "$DOCKER_DIR/compose.gui.yaml" run --rm -T gui_teleop \
-                /usr/bin/python3 /gui/control_station.py --choose-session || result=$?
-        fi
-        case "$result" in
-            40) set -- bench manual ;;
-            41) set -- bench monitor ;;
-            43) set -- simulation ;;
-            46) set -- 4ws ;;
-            44) set -- jetson ;;
-            45) set -- diagnostics ;;
-            *) exit "$result" ;;
-        esac ;;
-esac
-mode=$1
-shift
+if (( !$# )) || [[ $1 == --rover ]]; then
+    echo 'SAKHR rover   1 Physical   2 Simulation   3 Status   4 Stop   0 Exit'
+    read -rp 'Select: ' choice
+    case "$choice" in
+        1) set -- physical ;; 2) set -- simulation ;; 3) set -- status ;;
+        4) set -- stop ;; 0) exit ;; *) usage; exit 2 ;;
+    esac
+fi
+mode=$1; shift
+physical="$scripts/jetson/rover.sh"
 case "$mode" in
-    jetson|diagnostics)
-        if (( $# )); then usage >&2; exit 2; fi
-        exec "$scripts/deployment/connect.sh" "$mode" ;;
-    4ws) exec bash "$scripts/simulation/start.sh" "$@" --profile gazebo-teleop ;;
-    simulation) exec "$scripts/simulation/start.sh" "$@" ;;
-    physical|bench) exec "$scripts/bench/start.sh" "$@" ;;
-    test) exec "$scripts/testing/run.sh" "$@" ;;
+    --help|-h) usage ;;
+    physical)
+        if (( $# )); then
+            echo 'Legacy physical manual|monitor uses laptop USB bench.' >&2
+            exec "$scripts/bench/start.sh" "$@"
+        fi
+        exec "$scripts/physical/start.sh" ;;
+    simulation|4ws) exec "$scripts/simulation/start.sh" "$@" ;;
+    status)
+        docker ps -a --filter name=^/sakhr_simulation$
+        exec "$physical" status ;;
+    stop)
+        if (( !$# )); then
+            sim=$(docker ps -q --filter name=^/sakhr_simulation$)
+            phy=$(docker ps -q --filter label=com.docker.compose.project=shakhr-jetson)
+            if [[ -n $sim && -n $phy ]]; then
+                echo 'Both running. Specify stop simulation or stop physical.' >&2; exit 2
+            fi
+            if [[ -n $sim ]]; then set -- simulation; else set -- physical; fi
+        fi
+        case "$*" in
+            physical) exec "$physical" stop ;;
+            simulation) exec docker stop -t 30 sakhr_simulation ;;
+            *) usage; exit 2 ;;
+        esac ;;
+    jetson|diagnostics) exec "$scripts/deployment/connect.sh" "$mode" ;;
+    bench) exec "$scripts/bench/start.sh" "$@" ;;
+    test) exec "$scripts/test.sh" "$@" ;;
     *) usage >&2; exit 2 ;;
 esac

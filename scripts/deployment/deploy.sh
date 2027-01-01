@@ -13,6 +13,7 @@ Laptop: ./scripts/deployment/deploy.sh [action]   (JETSON_HOST defaults to orin)
   telemetry                 Read-only drive feedback
   telemetry --board NAME    One enabled STM from Hardware/micro_ros/boards.yaml
   telemetry --all           All enabled boards, one serial agent per device
+  physical                  Enabled agents, disarmed drive and optional processing manager
   manual                    Drive board only, disarmed, 20 RPM cap
   status | logs | enter     Inspect the project or enter its ROS shell
   stop                      Stop the project after disarming
@@ -31,12 +32,12 @@ case "${1:-install}" in
     check)
         command -v ssh >/dev/null
         gui="${ROVER_GUI_DIR:-$(cd ../.. && pwd)/GUI}"
-        [[ -f "$gui/RUN_GUI.sh" ]] || { echo "Missing GUI at $gui. Set ROVER_GUI_DIR." >&2; exit 1; }
+        [[ -f "$gui/launch_gui.sh" ]] || { echo "Missing GUI at $gui. Set ROVER_GUI_DIR." >&2; exit 1; }
         (
             cd "$gui"
             python=python3
             if [[ -x .venv/bin/python ]]; then python=.venv/bin/python; fi
-            "$python" -B -c 'import control_station, rover_boards, rover_remote'
+            "$python" -B -c 'import control_station, rover_boards, rover_remote, rover_manager'
         )
         echo "Laptop GUI imports OK at $gui"
         PYTHONPATH=Supervisor python3 -B - <<'CHECK'
@@ -50,7 +51,7 @@ for name, board in boards.items():
 CHECK
         for path in Communication/gateway.py Hardware/boards/hv_d/blackpill_bridge.py \
                     Hardware/micro_ros/agents.py Hardware/diagnostics/board_health.py \
-                    docker/compose.jetson.yaml docker/Dockerfile scripts/jetson/rover.sh; do
+                    docker/compose.jetson.yaml docker/Dockerfile docker/compose.physical.yaml docker/Dockerfile.physical scripts/jetson/rover.sh; do
             git cat-file -e "HEAD:$path"
         done
         if [[ -n "$(git status --porcelain)" ]]; then
@@ -82,7 +83,7 @@ fi
 exit "$result"
 INFO
         ;;
-    status|logs|stop|telemetry|manual|enter)
+    status|logs|stop|telemetry|manual|physical|enter)
         options=()
         if [[ $1 == enter ]]; then options=(-t); fi
         exec ssh "${options[@]}" -- "$host" "cd ~/$destination && exec bash scripts/jetson/rover.sh $*"

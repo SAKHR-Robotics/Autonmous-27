@@ -1,0 +1,5 @@
+# Set a ROS launch command only after commissioning the driver in the modules image.
+# An external driver already publishing the registered camera topics is also supported.
+camera_command: []
+odometry: /wheel/odom_raw
+navigation_output: /competition/velocity_preview

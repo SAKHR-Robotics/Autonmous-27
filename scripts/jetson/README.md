@@ -1,5 +1,7 @@
 # Jetson service manager
 
+After commissioning, run `./scripts/launch_rover.sh physical` from the installed workspace. This starts all enabled agents, the manual gateway and optional processing manager. If the processing image fails to build, use the separate telemetry and drive-only modes. Physical autonomy remains preview only.
+
 [rover.sh](rover.sh) runs on the Orin. The laptop [deploy script](../deployment/README.md) invokes it over SSH. For direct inspection on the Jetson use
 
 ```bash

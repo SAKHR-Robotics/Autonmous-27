@@ -2,7 +2,7 @@
 # Source inside the managed container. Each session has a private /tmp/gui_ws.
 source /opt/ros/jazzy/setup.bash
 cd /tmp/gui_ws
-core=(/workspace/SLAM/rover_slam /workspace/Perception/terrain_geometry
+core=(/workspace/Perception/marker_detection /workspace/Perception/marker_detection_msgs /workspace/SLAM/rover_slam /workspace/Perception/terrain_geometry
       /workspace/Perception/terrain_geometry_msgs /workspace/PathPlanning/erc_path_planner)
 gazebo=(/workspace/Rover/my_robot_description /workspace/worlds)
 case "$1" in

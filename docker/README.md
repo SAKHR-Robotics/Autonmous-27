@@ -1,5 +1,7 @@
 # ROS 2 Jazzy containers
 
+The independent [simulation backend](compose.simulation.yaml) and [GUI](compose.gui.yaml) share the desktop image. The [physical manager](compose.physical.yaml) builds the ROS packages from this workspace on the hardware host. The drive-only gateway can run separately if that build fails.
+
 One [Dockerfile](Dockerfile) starts from ros:jazzy. The laptop builds desktop dependencies and the GUI layer. The Jetson builds the smaller jetson-drive target on ARM64. The same committed ROS sources can be used on both. Automatic builds use moving tags. Record accepted image digests when commissioning.
 
 | Role | Compose file | Source and device access |

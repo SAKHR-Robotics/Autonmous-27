@@ -2,21 +2,23 @@
 
 [Operator commands](scripts/README.md) · [Jetson commissioning](General_Docs/4-Hardware/README.md#jetson-migration) · [Hardware](Hardware/README.md) · [Docker setup](docker/README.md) · [Architecture](ARCHITECTURE.md)
 
-Run `./scripts/launch_rover.sh` from the laptop in Autonmous_Ws to choose a session. Keep the GUI checkout beside Autonmous-27. The ROS workspace contains one copy of the autonomy packages for both environments.
+## Run the rover
 
-| Goal | Laptop command | Where ROS runs |
+Keep the two checkouts together as shown below. Start one backend, then open the GUI separately on the laptop. The commands assume a terminal in `Autonmous_Ws` on each host.
+
+| Mode | Backend | Laptop GUI in a second terminal |
 |---|---|---|
-| Articulated rover | `./scripts/launch_rover.sh simulation --rocker` | Laptop with coordinated steering |
-| Drive or run missions in Gazebo | `./scripts/launch_rover.sh simulation` | Laptop with Jetson off |
-| Connect directly by USB | `./scripts/launch_rover.sh bench manual` | Laptop with STM 1 |
-| Preview physical navigation | `./scripts/launch_rover.sh bench monitor` | Laptop with live sensors. Motion stays manual |
-| View Jetson telemetry | `./scripts/launch_rover.sh diagnostics` | Jetson with telemetry already running |
-| Connect to active Jetson | `./scripts/launch_rover.sh jetson` | Jetson with telemetry or manual already running |
-| Exercise a ROS module | `./scripts/launch_rover.sh test slam` | Laptop [validation profiles](scripts/testing/README.md) |
+| Laptop Gazebo | `./scripts/launch_rover.sh simulation` on laptop | `../../GUI/launch_gui.sh local-simulation` |
+| Physical rover | `./scripts/launch_rover.sh physical` on Orin | `../../GUI/launch_gui.sh jetson` |
+| Local USB | `./scripts/launch_rover.sh physical` on laptop | `../../GUI/launch_gui.sh local-physical` |
+
+Without arguments each launcher offers a menu. The default is disarmed manual control. Gazebo uses one articulated rover on the [local Mars Yard](worlds/README.md). The GUI offline preview is for reference only. Manual control does not require SLAM. Under **Modules → System**, inspect each module or choose a processing preset. Disarm in Manual before stopping processing. Autonomous motion is available only in simulation with live navigation inputs.
 
 ## Jetson Orin Nano
 
-Run `./scripts/deployment/deploy.sh check` locally before connecting the Jetson. Run `./scripts/deployment/deploy.sh info` from the laptop first. [Installation](scripts/deployment/README.md) transfers the committed ROS snapshot to the Orin under `~/Desktop/SAKHR/Autonmous`. The GUI remains on the laptop. The current headless target runs the gateway, selected micro-ROS agents and optional manual drive bridge. Only STM 1 is enabled initially. Read the [bench checklist](General_Docs/4-Hardware/README.md#jetson-migration) before motion. Hardware commissioning, camera integration and physical autonomous motion remain pending.
+Follow the [installation and telemetry steps](scripts/deployment/README.md) before physical operation. From the laptop, `./scripts/deploy.sh info` checks Docker and USB. `./scripts/deploy.sh install` transfers the committed workspace to `~/Desktop/SAKHR/Autonmous` and builds on the Orin. The GUI stays on the laptop. Only the drive board is enabled initially. Follow the [commissioning checklist](General_Docs/4-Hardware/README.md#jetson-migration).
+
+Disarm and close the GUI before running `./scripts/launch_rover.sh stop` on the backend host. Closing the window alone leaves the backend running.
 
 ## Where to edit
 
@@ -54,7 +56,7 @@ RGB + calibration -> marker poses -> targets and optional landmarks
 map + marked obstacles + measured clearing rays -> Nav2 -> drive commands
 ```
 
-The EKF owns odom to base_link. RTAB-Map owns map to odom. Keep manual control and autonomous commands in separate sessions. The default simulation uses locked steering. Older illustrations in General_Docs may show previous topic names.
+The EKF owns odom to base_link. RTAB-Map owns map to odom. The simulation supervisor arbitrates between manual and autonomous commands. Older illustrations in General_Docs may show previous topic names.
 
 ## 📁 Repository Directory Structure
 

@@ -1,0 +1,9 @@
+# Ordered prerequisites. Supervisors never accept commands or paths from the GUI.
+camera: []
+stream: [camera]
+localization: []
+slam: [localization, camera]
+terrain: [camera]
+markers: [camera]
+planning: [slam, terrain]
+recording: []

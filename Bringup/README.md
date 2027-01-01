@@ -1,5 +1,7 @@
 # Shared ROS bringup
 
+[Simulation](launch/simulation.launch.py) runs Gazebo and its motion supervisor. [Physical](launch/physical.launch.py) runs transforms and wheel odometry alongside the separate drive gateway. Both start a [module manager](../Supervisor/rover_supervisor/module_manager.py) with [processing presets](../Supervisor/config/presets.yaml). The [environment files](config) select odometry, camera command and navigation output. The physical camera command is empty until commissioning.
+
 [autonomy.launch.py](launch/autonomy.launch.py) configures the same SLAM, terrain and Nav2 launch files for two environments. Edit algorithms in their existing packages. Edit input routing, clock selection and output isolation here.
 
 | Environment | Clock and domain | Odometry | Navigation |
