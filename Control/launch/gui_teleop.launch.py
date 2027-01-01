@@ -66,6 +66,7 @@ def setup(context):
     return [
         IncludeLaunchDescription(PythonLaunchDescriptionSource(os.path.join(share, 'launch', 'gazebo.launch.py')),
             launch_arguments={
+                'rocker_suspension': LaunchConfiguration('rocker_suspension'),
                 'steering_mode': 'locked' if is_full_sim else 'coordinated',
                 'world': LaunchConfiguration('world'),
                 'publish_map_tf': 'false' if is_full_sim else 'true',
@@ -88,6 +89,7 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('gui_dir', default_value=gui_dir),
         DeclareLaunchArgument('gui_python', default_value=venv if os.path.isfile(venv) else sys.executable),
+        DeclareLaunchArgument('rocker_suspension', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('gui_profile', default_value='gazebo-teleop'),
         DeclareLaunchArgument('world', default_value='empty_with_sensors.sdf'),
         OpaqueFunction(function=setup),

@@ -14,6 +14,7 @@ services:
       ROS_DOMAIN_ID: ${ROVER_ROS_DOMAIN_ID:-174}
       RMW_IMPLEMENTATION: rmw_fastrtps_cpp
       ROVER_WORLD: ${ROVER_WORLD:-empty_with_sensors.sdf}
+      ROVER_ROCKER: "${ROVER_ROCKER:-false}"
       ROVER_GUI_PROFILE: ${ROVER_GUI_PROFILE:-gazebo-teleop}
       ROVER_WS_DIR: /workspace
       ROVER_GUI_DIR: /gui

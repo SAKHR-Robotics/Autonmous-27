@@ -4,4 +4,4 @@ set -e
 source /workspace/scripts/common/build_overlay.sh "$ROVER_GUI_PROFILE"
 exec bash /workspace/Control/scripts/run_gui_teleop.sh \
     gui_dir:=/gui gui_python:=/usr/bin/python3 \
-    "world:=$ROVER_WORLD" "gui_profile:=$ROVER_GUI_PROFILE"
+    "rocker_suspension:=${ROVER_ROCKER:-false}" "world:=$ROVER_WORLD" "gui_profile:=$ROVER_GUI_PROFILE"

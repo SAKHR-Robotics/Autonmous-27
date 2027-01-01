@@ -6,6 +6,7 @@ Run `./scripts/launch_rover.sh` from the laptop in Autonmous_Ws to choose a sess
 
 | Goal | Laptop command | Where ROS runs |
 |---|---|---|
+| Articulated rover | `./scripts/launch_rover.sh simulation --rocker` | Laptop with coordinated steering |
 | Drive or run missions in Gazebo | `./scripts/launch_rover.sh simulation` | Laptop with Jetson off |
 | Connect directly by USB | `./scripts/launch_rover.sh bench manual` | Laptop with STM 1 |
 | Preview physical navigation | `./scripts/launch_rover.sh bench monitor` | Laptop with live sensors. Motion stays manual |
@@ -15,7 +16,7 @@ Run `./scripts/launch_rover.sh` from the laptop in Autonmous_Ws to choose a sess
 
 ## Jetson Orin Nano
 
-Run `./scripts/deployment/deploy.sh info` from the laptop first. [Installation](scripts/deployment/README.md) transfers the committed ROS snapshot to the Orin under `~/Desktop/SAKHR/Autonmous`. The GUI remains on the laptop. The current headless target runs the gateway, selected micro-ROS agents and optional manual drive bridge. Only STM 1 is enabled initially. Read the [bench checklist](General_Docs/4-Hardware/README.md#jetson-migration) before motion. Hardware commissioning, camera integration and physical autonomous motion remain pending.
+Run `./scripts/deployment/deploy.sh check` locally before connecting the Jetson. Run `./scripts/deployment/deploy.sh info` from the laptop first. [Installation](scripts/deployment/README.md) transfers the committed ROS snapshot to the Orin under `~/Desktop/SAKHR/Autonmous`. The GUI remains on the laptop. The current headless target runs the gateway, selected micro-ROS agents and optional manual drive bridge. Only STM 1 is enabled initially. Read the [bench checklist](General_Docs/4-Hardware/README.md#jetson-migration) before motion. Hardware commissioning, camera integration and physical autonomous motion remain pending.
 
 ## Where to edit
 

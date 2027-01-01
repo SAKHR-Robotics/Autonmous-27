@@ -4,6 +4,14 @@ MarsRover1 is the only rover model in this package. The ROS package name remains
 `my_robot_description` so existing launch entry points keep working. The Gazebo
 entity and URDF robot name are `MarsRover1`.
 
+## Optional articulated rover
+
+From Autonmous_Ws on the laptop, run `./scripts/launch_rover.sh simulation --rocker`. In the GUI, connect ROS 2, choose ROS Teleop and arm the simulated rover. Drive a curve to see coordinated front and rear steering. The empty sensor world is the default for this profile. Use `--world FILE` for another installed world.
+
+This uses the [Khallaaf_Test model at a7bf04e](https://github.com/SAKHR-Robotics/Autonmous-27/tree/a7bf04eed4a72056b55dbe90c946aa099552f18e/Rover/my_robot_description). Its CAD URDF is identical to ours. The runtime builder selects separate chassis and arm meshes, two passive side pivots and four steerable wheels. There are no additional bogie joints. The original rigid mesh and launch defaults are retained.
+
+In a sourced Jazzy overlay, the direct Gazebo arguments are `rocker_suspension:=true steering_mode:=coordinated`. Inspect `/joint_states_gz` for left_rocker_joint, right_rocker_joint and each corner's steering and wheel joints. The separate low-level `steering_mode:=per_wheel` exposes individual joint topics without the coordinated controller. Use the coordinated profile for guarded GUI driving.
+
 ## Model and simulation inventory
 
 The SolidWorks CAD export has 11 links, 10 joints, and a total declared mass of

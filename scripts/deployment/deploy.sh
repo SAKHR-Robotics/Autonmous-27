@@ -7,6 +7,7 @@ destination=Desktop/SAKHR/Autonmous
 usage() {
     cat <<'HELP'
 Laptop: ./scripts/deployment/deploy.sh [action]   (JETSON_HOST defaults to orin)
+  check                     Check local GUI, registry and release without SSH
   info                      Inspect OS, Docker permissions and USB
   install                   Transfer clean HEAD and build, no service startup (default)
   telemetry                 Read-only drive feedback
@@ -27,6 +28,37 @@ if (( $# > 1 )); then
 fi
 case "${1:-install}" in
     -h|--help) usage; exit 0 ;;
+    check)
+        command -v ssh >/dev/null
+        gui="${ROVER_GUI_DIR:-$(cd ../.. && pwd)/GUI}"
+        [[ -f "$gui/RUN_GUI.sh" ]] || { echo "Missing GUI at $gui. Set ROVER_GUI_DIR." >&2; exit 1; }
+        (
+            cd "$gui"
+            python=python3
+            if [[ -x .venv/bin/python ]]; then python=.venv/bin/python; fi
+            "$python" -B -c 'import control_station, rover_boards, rover_remote'
+        )
+        echo "Laptop GUI imports OK at $gui"
+        PYTHONPATH=Supervisor python3 -B - <<'CHECK'
+from rover_supervisor.monitor import load_boards
+boards = load_boards('Hardware/micro_ros/boards.yaml')
+if load_boards('Supervisor/rover_supervisor/boards.json') != boards:
+    raise SystemExit('Supervisor registry differs from Hardware')
+for name, board in boards.items():
+    if board['enabled']:
+        print(name, board['topic'], board['device'] or 'requires Jetson device override')
+CHECK
+        for path in Communication/gateway.py Hardware/boards/hv_d/blackpill_bridge.py \
+                    Hardware/micro_ros/agents.py Hardware/diagnostics/board_health.py \
+                    docker/compose.jetson.yaml docker/Dockerfile scripts/jetson/rover.sh; do
+            git cat-file -e "HEAD:$path"
+        done
+        if [[ -n "$(git status --porcelain)" ]]; then
+            echo 'Uncommitted changes. Installation requires a clean workspace.' >&2
+            exit 1
+        fi
+        echo "Local release $(git rev-parse --short HEAD) ready for remote inspection. Run deploy.sh info next."
+        exit 0 ;;
     info)
         exec ssh -T -- "$host" 'bash -s' <<'INFO'
 uname -m
@@ -62,6 +94,14 @@ if [[ -n "$(git status --porcelain)" ]]; then
     echo 'Commit or resolve local changes first. Only the selected Git revision is deployed.' >&2
     exit 1
 fi
+# Fail before streaming a potentially large archive over SSH.
+ssh -T -- "$host" 'set -e
+    [ "$(uname -m)" = aarch64 ] || { echo "Expected ARM64 Orin." >&2; exit 1; }
+    for tool in bash python3 tar flock; do command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }; done
+    docker version --format "{{.Server.Version}}" >/dev/null
+    docker compose version
+    active="$(docker ps -q --filter label=com.docker.compose.project=shakhr-jetson)"
+    [ -z "$active" ] || { echo "Stop the Jetson session before installing." >&2; exit 1; }' </dev/null
 revision="$(git rev-parse HEAD)"
 echo "Deploying tracked files at $revision to $host:~/$destination. This does not start motors or services."
 # The temporary extraction directory cannot replace an existing checkout.

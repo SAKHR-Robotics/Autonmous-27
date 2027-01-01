@@ -4,6 +4,7 @@ Use the laptop host terminal in `~/Desktop/PROJECTS/SHAKHR/Autonmous-27/Autonmou
 
 | Laptop command | What starts |
 |---|---|
+| `./scripts/launch_rover.sh simulation --rocker` | Standalone [rocker and four-wheel steering](simulation/README.md#articulated-rover-on-the-laptop) on domain 174. |
 | `./scripts/launch_rover.sh simulation` | [Gazebo, GUI and supervised autonomy](simulation/README.md) on laptop domain 175. Jetson can be off. |
 | `./scripts/launch_rover.sh bench manual` | [Laptop USB](bench/README.md) on domain 0. Manual drive and drill. |
 | `./scripts/launch_rover.sh bench monitor` | Same USB session with mapping and inactive Nav2 preview. Motion remains manual. |
@@ -17,6 +18,7 @@ Use [deployment](deployment/README.md) from the laptop. The [Jetson manager](jet
 
 | Laptop command | Effect |
 |---|---|
+| `./scripts/deployment/deploy.sh check` | Check laptop GUI, registry and Git release offline |
 | `./scripts/deployment/deploy.sh info` | Check architecture, Docker access and USB identities |
 | `./scripts/deployment/deploy.sh install` | Transfer the clean committed ROS workspace and build on the Orin. Leave services stopped |
 | `./scripts/deployment/deploy.sh telemetry` | Read drive feedback. Add `--board NAME` for one board or `--all` for every enabled board |

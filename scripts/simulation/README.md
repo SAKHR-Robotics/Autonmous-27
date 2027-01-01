@@ -4,6 +4,10 @@ From the laptop host in Autonmous_Ws run `./scripts/launch_rover.sh simulation`.
 
 [start.sh](start.sh) prepares Docker. [gui_session.sh](gui_session.sh) builds inside the container and runs the managed launch. The optional `--profile gazebo-teleop` and `--profile full-sim` shortcuts use domain 174 by default. The following commands are for a separate sourced [development shell](../../docker/README.md).
 
+## Articulated rover on the laptop
+
+Run `./scripts/launch_rover.sh simulation --rocker` for the [four-wheel steering model](../../Rover/my_robot_description/README.md#optional-articulated-rover). This selects standalone teleoperation on domain 174 by default. Connect ROS 2 in the GUI, select ROS Teleop and arm in simulation. The manual guard forwards body velocity to the coordinated steering controller. Close the session and run `./scripts/launch_rover.sh simulation` to return to supervised missions.
+
 ## Simulation · inside Docker
 
 The launchers live in `scripts/simulation/`. Links at their previous paths keep older commands and Docker aliases working.

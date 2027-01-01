@@ -112,9 +112,10 @@ def launch_setup(context, *args, **kwargs):
     model_builder = runpy.run_path(
         os.path.join(model_share, 'launch', 'mars_rover1_description.py'))
     steering_mode = LaunchConfiguration('steering_mode', default='locked').perform(context)
+    enable_rocker = LaunchConfiguration('rocker_suspension', default='false').perform(context).lower() in ['true', '1']
     robot_description_xml = model_builder['build_description'](
         model_urdf, model_share, model_name='MarsRover1', enable_sensors=True,
-        steering_mode=steering_mode)
+        steering_mode=steering_mode, enable_rocker=enable_rocker)
     gazebo_system_plugin_path = model_builder['gazebo_system_plugin_path']()
 
     robot_description = {'robot_description': robot_description_xml}
@@ -201,7 +202,7 @@ def launch_setup(context, *args, **kwargs):
             topic = f'/mars_rover1/{joint_name}/command'
             bridge_arguments.append(f'{topic}@std_msgs/msg/Float64]gz.msgs.Double')
 
-            if steering_mode == 'coordinated':
+            if steering_mode in ('coordinated', 'per_wheel'):
                 drive_topic = topic.replace('_steering_', '_wheel_')
                 bridge_arguments.append(f'{drive_topic}@std_msgs/msg/Float64]gz.msgs.Double')
 
@@ -301,8 +302,13 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'steering_mode', default_value='locked', choices=['locked', 'independent', 'coordinated'],
-            description='Skid drive, stationary steering checks or coordinated four-wheel drive'
+            'steering_mode', default_value='locked',
+            choices=['locked', 'independent', 'coordinated', 'per_wheel'],
+            description='Skid drive, stationary steering checks, coordinated four-wheel drive, or independent per-wheel steering and drive'
+        ),
+        DeclareLaunchArgument(
+            'rocker_suspension', default_value='false', choices=['true', 'false'],
+            description='Enable independent left and right rocker suspension pivot joints'
         ),
         DeclareLaunchArgument(
             'gui', default_value='true', choices=['true', 'false'],

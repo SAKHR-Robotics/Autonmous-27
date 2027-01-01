@@ -2,6 +2,8 @@
 
 Run these scripts from Autonmous_Ws on the laptop. Configure SSH alias `orin` or export `JETSON_HOST=user@address` in each terminal. Use the matching sibling GUI checkout. For a different native GUI location export `ROVER_GUI_DIR` with its absolute path. Install GUI requirements in its .venv for remote use.
 
+Before connecting the Jetson, run `./scripts/deployment/deploy.sh check` on the laptop. It imports the native GUI, reads the board registry, checks release paths and requires a clean workspace. It opens no SSH or USB connection. Installation separately checks remote architecture, tools, Docker access and running services before transferring the archive.
+
 1. Run `./scripts/deployment/deploy.sh info`. The SSH account needs access to the Docker server and Compose. Resolve any Docker socket denial before installing.
 2. Run `./scripts/deployment/deploy.sh install` with a clean committed checkout. The default action without arguments is also install.
 3. With hardware secured, power isolated and USB identity confirmed, run `./scripts/deployment/deploy.sh telemetry`. Use [board selection](../../Hardware/micro_ros/README.md) for additional sensors.

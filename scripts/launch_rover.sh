@@ -7,6 +7,7 @@ usage() {
 SAKHR  |  Laptop commands from Autonmous_Ws
   ./scripts/launch_rover.sh                       Choose a session
   ./scripts/launch_rover.sh simulation [--world FILE]  Gazebo + GUI, domain 175
+  ./scripts/launch_rover.sh simulation --rocker       Articulated 4WS teleop, domain 174
   ./scripts/launch_rover.sh bench [manual|monitor]     Local USB, domain 0
   ./scripts/launch_rover.sh jetson                Connect to the active Jetson session
   ./scripts/launch_rover.sh diagnostics           Require a telemetry-only Jetson
