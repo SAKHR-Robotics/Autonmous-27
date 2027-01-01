@@ -8,7 +8,7 @@ from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import JointState
-from std_msgs.msg import Float64
+from std_msgs.msg import Float64, Float64MultiArray
 
 
 def wheel_target(v, yaw, x, y, radius):
@@ -33,6 +33,9 @@ class CoordinatedDrive(Node):
         self.command = (0., 0.)
         self.angles = {}
         self.command_time = self.feedback_time = -math.inf
+        self.override = ()
+        self.override_time = -math.inf
+        self.create_subscription(Float64MultiArray, '/sim/wheels_guarded', self.receive_wheels, 1)
         self.create_subscription(Twist, '/cmd_vel', self.receive, 1)
         self.create_subscription(JointState, '/joint_states_gz', self.feedback, qos_profile_sensor_data)
         self.create_timer(0.02, self.update)
@@ -47,6 +50,13 @@ class CoordinatedDrive(Node):
         self.command = (max(-.5, min(.5, v)), max(-1., min(1., yaw)))
         self.command_time = time.monotonic()
 
+    def receive_wheels(self, msg):
+        self.override = ()
+        if len(msg.data) == 8 and all(math.isfinite(v) and abs(v) <= (85 if i < 4 else 35)
+                                     for i, v in enumerate(msg.data)):
+            self.override = tuple(msg.data)
+            self.override_time = time.monotonic()
+
     def feedback(self, msg):
         positions = dict(zip(msg.name, msg.position))
         self.angles = {k: positions.get(k + '_steering_joint', math.nan) for k in self.wheels}
@@ -57,8 +67,14 @@ class CoordinatedDrive(Node):
         v, yaw = self.command if now - self.command_time < .3 else (0., 0.)
         ready = now - self.feedback_time < .25
         speeds = []
-        for corner, ((x, y), steer, drive) in self.wheels.items():
-            angle, speed = wheel_target(v, yaw, x, y, self.radius)
+        independent = (self.override and now - self.override_time < .2
+                       and now - self.command_time < .3 and not v and not yaw)
+        for i, (corner, ((x, y), steer, drive)) in enumerate(self.wheels.items()):
+            if independent:
+                angle = math.radians(self.override[i])
+                speed = self.override[i + 4] * math.tau / 60
+            else:
+                angle, speed = wheel_target(v, yaw, x, y, self.radius)
             steer.publish(Float64(data=angle))
             ready &= abs(self.angles.get(corner, math.nan) - angle) < .075
             speeds.append((drive, speed))

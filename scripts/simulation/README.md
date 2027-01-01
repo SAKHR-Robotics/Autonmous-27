@@ -8,6 +8,12 @@ From the laptop host in Autonmous_Ws run `./scripts/launch_rover.sh simulation`.
 
 Run `./scripts/launch_rover.sh simulation --rocker` for the [four-wheel steering model](../../Rover/my_robot_description/README.md#optional-articulated-rover). This selects standalone teleoperation on domain 174 by default. Connect ROS 2 in the GUI, select ROS Teleop and arm in simulation. The manual guard forwards body velocity to the coordinated steering controller. Close the session and run `./scripts/launch_rover.sh simulation` to return to supervised missions.
 
+## Independent wheel controls
+
+Choose **Gazebo · 4WS** or run `bash scripts/launch_rover.sh 4ws`. This selects standalone Gazebo teleop. Connect ROS 2 and arm in ROS Teleop. Q/E/Z/C select FL/FR/RL/RR. Left and right arrows change the selected angle, Down centers it. On Wheels hold to apply individual targets. Release stops drive and centers steering. Use A/D on Drive to resume coordinated curves.
+
+The GUI sends `Float64MultiArray` on `/sim/wheels_manual` with four steering angles (±85°, positive left) followed by four signed speeds (±35 RPM), each in FL, FR, RL, RR order. The guard forwards valid targets on `/sim/wheels_guarded` only with a fresh zero body command. Empty arrays release the override. The coordinated driver waits for fresh steering alignment before applying drive speed. No STM commands are involved.
+
 ## Simulation · inside Docker
 
 The launchers live in `scripts/simulation/`. Links at their previous paths keep older commands and Docker aliases working.

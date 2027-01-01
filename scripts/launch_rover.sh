@@ -7,6 +7,7 @@ usage() {
 SAKHR  |  Laptop commands from Autonmous_Ws
   ./scripts/launch_rover.sh                       Choose a session
   ./scripts/launch_rover.sh simulation [--world FILE]  Gazebo + GUI, domain 175
+  ./scripts/launch_rover.sh 4ws [--world FILE]         Independent wheel controls, domain 174
   ./scripts/launch_rover.sh simulation --rocker       Articulated 4WS teleop, domain 174
   ./scripts/launch_rover.sh bench [manual|monitor]     Local USB, domain 0
   ./scripts/launch_rover.sh jetson                Connect to the active Jetson session
@@ -35,6 +36,7 @@ case "${1:-}" in
             40) set -- bench manual ;;
             41) set -- bench monitor ;;
             43) set -- simulation ;;
+            46) set -- 4ws ;;
             44) set -- jetson ;;
             45) set -- diagnostics ;;
             *) exit "$result" ;;
@@ -46,6 +48,7 @@ case "$mode" in
     jetson|diagnostics)
         if (( $# )); then usage >&2; exit 2; fi
         exec "$scripts/deployment/connect.sh" "$mode" ;;
+    4ws) exec bash "$scripts/simulation/start.sh" "$@" --profile gazebo-teleop ;;
     simulation) exec "$scripts/simulation/start.sh" "$@" ;;
     physical|bench) exec "$scripts/bench/start.sh" "$@" ;;
     test) exec "$scripts/testing/run.sh" "$@" ;;

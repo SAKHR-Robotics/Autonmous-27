@@ -6,6 +6,7 @@ Use the laptop host terminal in `~/Desktop/PROJECTS/SHAKHR/Autonmous-27/Autonmou
 |---|---|
 | `./scripts/launch_rover.sh simulation --rocker` | Standalone [rocker and four-wheel steering](simulation/README.md#articulated-rover-on-the-laptop) on domain 174. |
 | `./scripts/launch_rover.sh simulation` | [Gazebo, GUI and supervised autonomy](simulation/README.md) on laptop domain 175. Jetson can be off. |
+| `./scripts/launch_rover.sh 4ws` | [Standalone wheel controls](simulation/README.md) in Gazebo on domain 174 by default. |
 | `./scripts/launch_rover.sh bench manual` | [Laptop USB](bench/README.md) on domain 0. Manual drive and drill. |
 | `./scripts/launch_rover.sh bench monitor` | Same USB session with mapping and inactive Nav2 preview. Motion remains manual. |
 | `./scripts/launch_rover.sh diagnostics` | Read-only GUI for a Jetson telemetry session. Rejects manual mode. |
