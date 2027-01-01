@@ -108,57 +108,11 @@ def _unique_existing_dirs(paths: Iterable[str]) -> List[str]:
 
 
 def gather_model_paths(world_path: str, extra_paths: Sequence[str]) -> List[str]:
-    world_path = os.path.abspath(world_path)
-    candidates: List[str] = list(extra_paths)
-
-    current = os.path.dirname(world_path)
-    ancestors = []
-    for _ in range(7):
-        ancestors.append(current)
-        parent = os.path.dirname(current)
-        if parent == current:
-            break
-        current = parent
-
-    for ancestor in ancestors:
-        candidates.extend(
-            [
-                os.path.join(ancestor, "models"),
-                os.path.join(ancestor, "models", "rocks"),
-                os.path.join(ancestor, "models", "aruco"),
-                os.path.join(ancestor, "marsyard", "models"),
-                os.path.join(ancestor, "mars_yard", "models"),
-            ]
-        )
-
-    for env_name in ("GZ_SIM_RESOURCE_PATH", "IGN_GAZEBO_RESOURCE_PATH", "GAZEBO_MODEL_PATH"):
-        candidates.extend(p for p in os.environ.get(env_name, "").split(os.pathsep) if p)
-
-    try:
-        from ament_index_python.packages import get_package_share_directory
-
-        for package_name in ("marsyard", "worlds", "rock_generator"):
-            try:
-                share = get_package_share_directory(package_name)
-                candidates.extend([
-                    share,
-                    os.path.join(share, "models"),
-                    os.path.join(share, "models", "rocks"),
-                    os.path.join(share, "models", "aruco"),
-                    os.path.join(share, "rocks_ws"),
-                ])
-            except Exception:
-                pass
-    except Exception:
-        pass
-
-    candidates.extend(
-        [
-            os.path.expanduser("~/.gazebo/models"),
-            os.path.expanduser("~/.ignition/fuel/models"),
-        ]
-    )
-    return _unique_existing_dirs(candidates)
+    # The world and its models travel together under the worlds package.
+    models = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(world_path))), "models")
+    return _unique_existing_dirs([
+        models, os.path.join(models, "rocks"), os.path.join(models, "aruco"), *extra_paths
+    ])
 
 
 def parse_package_paths(values: Sequence[str]) -> Dict[str, str]:
@@ -193,15 +147,6 @@ def resolve_uri(
             candidate = os.path.join(package_root, subpath)
             if os.path.exists(candidate):
                 return os.path.abspath(candidate)
-        try:
-            from ament_index_python.packages import get_package_share_directory
-
-            share = get_package_share_directory(package_name)
-            candidate = os.path.join(share, subpath)
-            if os.path.exists(candidate):
-                return os.path.abspath(candidate)
-        except Exception:
-            pass
         for base in model_paths:
             for candidate in (
                 os.path.join(base, package_name, subpath),
@@ -634,7 +579,7 @@ def write_npz(
         resolution=np.float64(resolution),
         origin_x=np.float64(xs[0]),
         origin_y=np.float64(ys[0]),
-        world_path=np.asarray(os.path.abspath(world_path)),
+        world_path=np.asarray(os.path.relpath(world_path, os.path.dirname(output_path))),
         geometry_count=np.int64(geometry_count),
     )
 

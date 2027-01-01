@@ -8,26 +8,11 @@ from launch.substitutions import LaunchConfiguration
 
 
 def _resolve_world_path(world_name, pkg_worlds):
-    if world_name and os.path.isabs(world_name) and os.path.isfile(world_name):
-        return world_name
-
+    if os.path.basename(world_name) != world_name:
+        raise ValueError('Select a filename from the worlds package')
     candidate = os.path.join(pkg_worlds, 'worlds', world_name)
-    if os.path.isfile(candidate):
-        return candidate
-
-    try:
-        pkg_robot = get_package_share_directory('my_robot_description')
-        robot_world = os.path.join(pkg_robot, 'worlds', world_name)
-        if os.path.isfile(robot_world):
-            return robot_world
-    except Exception:
-        pass
-
-    print(f"[worlds.launch] Error: World file '{world_name}' not found; falling back.")
-    for fallback in ('final_world_R&A.world', 'marsyard.world'):
-        fb_path = os.path.join(pkg_worlds, 'worlds', fallback)
-        if os.path.isfile(fb_path):
-            return fb_path
+    if not os.path.isfile(candidate):
+        raise FileNotFoundError(candidate)
     return candidate
 
 
@@ -46,39 +31,8 @@ def _launch_gazebo(context, *args, **kwargs):
         os.path.join(pkg_worlds, 'models', 'aruco'),
     ]
 
-    # Source tree fallback (useful when running with symlink/source paths)
-    src_models = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'models'))
-    if os.path.isdir(src_models):
-        resource_paths.extend([
-            os.path.dirname(src_models),
-            src_models,
-            os.path.join(src_models, 'rocks'),
-            os.path.join(src_models, 'aruco'),
-        ])
-
-    for extra_pkg in ('marsyard', 'roar_simulation', 'rock_generator'):
-        try:
-            extra_share = get_package_share_directory(extra_pkg)
-            if extra_pkg == 'marsyard':
-                resource_paths.append(os.path.join(extra_share, 'models'))
-            elif extra_pkg == 'rock_generator':
-                resource_paths.append(os.path.join(extra_share, 'rocks_ws'))
-                resource_paths.append(os.path.dirname(extra_share))
-            else:
-                resource_paths.append(os.path.dirname(extra_share))
-        except Exception:
-            pass
-
-    ign_existing = os.environ.get('IGN_GAZEBO_RESOURCE_PATH', '')
-    gz_existing = os.environ.get('GZ_SIM_RESOURCE_PATH', '')
-
-    gz_path = os.pathsep.join(resource_paths)
-    if gz_existing:
-        gz_path = gz_path + os.pathsep + gz_existing
-
-    ign_path = os.pathsep.join(resource_paths)
-    if ign_existing:
-        ign_path = ign_path + os.pathsep + ign_existing
+    # Keep the Mars Yard independent of other workspaces and Gazebo caches.
+    gz_path = ign_path = os.pathsep.join(resource_paths)
 
     ros_distro = os.environ.get('ROS_DISTRO', 'jazzy')
     system_plugin_paths = [f'/opt/ros/{ros_distro}/lib']
@@ -137,7 +91,7 @@ def generate_launch_description():
     world_arg = DeclareLaunchArgument(
         'world',
         default_value='final_world_R&A.world',
-        description='Name or path of the world file to load'
+        description='Filename in the worlds package'
     )
 
     return LaunchDescription([

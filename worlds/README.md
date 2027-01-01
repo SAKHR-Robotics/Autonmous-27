@@ -1,5 +1,9 @@
 # Worlds Package (`worlds`)
 
+## Portable Mars Yard
+
+Keep this directory together. The [primary world](worlds/final_world_R&A.world) uses the terrain in `models/mars_yard`, rocks in `models/rocks` and markers in `models/aruco`. The GUI reads `data/heightmap.png` and the matching origin, size and resolution in `data/heightmap.npz`. Archive paths are relative to the containing archive directory. Keep the PNG and grid together when regenerating. A live occupancy grid replaces the preview.
+
 A standalone ROS 2 Jazzy package that organizes, stores, and simulates Gazebo worlds for the Autonomous Rover environment (Mars Yard). It includes 3D terrain/rock/ArUco models, pre-computed metric elevation & cost map datasets, and offline toolchains for generating and visualizing terrain maps.
 
 ---

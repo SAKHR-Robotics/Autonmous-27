@@ -204,7 +204,7 @@ def generate_costmap_from_heightmap(
         resolution=np.float64(resolution),
         origin_x=np.float64(np.asarray(source["origin_x"]).item()),
         origin_y=np.float64(np.asarray(source["origin_y"]).item()),
-        heightmap_path=np.asarray(heightmap_path),
+        heightmap_path=np.asarray(os.path.relpath(heightmap_path, os.path.dirname(output_path))),
         gradient_scale=np.float64(gradient_scale),
         stability_scale=np.float64(stability_scale),
         gradient_reference=np.float64(gradient_reference),

@@ -1,13 +1,13 @@
 Obstacle Data Summary
-World Name      : marsyard.world
-Heightmap       : /home/saif/Desktop/ROAR/simulation_ws/src/navMission_setup/world_setup/obsData_gen/inputs/marsyard_heightmap.npz
+World Name      : ../worlds/marsyard.world
+Heightmap       : ../maps_tools/heightmap/data/marsyard_heightmap.npz
 Total Placed    : 8
 Density         : 0.012 rocks/m²
 Collidable Ratio: 0.5
 Spacing Min     : 1.0 m
 Min Terrain Z   : 0.15 m
 Deadends        : False
-Timestamped File: obstacle_data_20260724_000936.npy
+Obstacle file   : obstacle_data.npy
 
 [  1] Rock_1       | Model #7 | Pos: ( -4.778,   1.815,  1.171) | Collidable: False
 [  2] Rock_2       | Model #6 | Pos: (  2.836,  -5.466,  0.661) | Collidable: False

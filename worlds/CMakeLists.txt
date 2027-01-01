@@ -18,8 +18,9 @@ install(DIRECTORY worlds
 )
 
 # Install data and models directories
-install(DIRECTORY data models
+install(DIRECTORY data models maps_tools
   DESTINATION share/${PROJECT_NAME}
+  PATTERN "__pycache__" EXCLUDE
 )
 
 ament_package()

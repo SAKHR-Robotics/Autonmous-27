@@ -29,14 +29,8 @@ To place the wedge at the bottom-right and align the terrain view with the coord
 
 ---
 
-## 3. What Was Edited
+## 3. Local files
 
-We updated the workspace folders to achieve this:
-1. **Model Directory (`marsyard` package)**:
-   - Modified [src/marsyards/marsyard/models/mars_yard/model.sdf](file:///home/saif/Desktop/ROAR/simulation_ws/src/marsyards/marsyard/models/mars_yard/model.sdf) to include the Y-axis scale mirroring and link pose yaw.
-   - Modified [src/dev_environment/models/mars_yard/model.sdf](file:///home/saif/Desktop/ROAR/simulation_ws/src/dev_environment/models/mars_yard/model.sdf) similarly.
-2. **Worlds Directory (`worlds` package)**:
-   - Modified the standard worlds to reset the model pose coordinates to zero:
-     - [src/marsyards/worlds/worlds/marsyard.world](file:///home/saif/Desktop/ROAR/simulation_ws/src/marsyards/worlds/worlds/marsyard.world)
-     - [src/marsyards/marsyard/worlds/marsyard.world](file:///home/saif/Desktop/ROAR/simulation_ws/src/marsyards/marsyard/worlds/marsyard.world)
-   - Created the new rotated world [src/marsyards/worlds/worlds/world_Rotated.world](file:///home/saif/Desktop/ROAR/simulation_ws/src/marsyards/worlds/worlds/world_Rotated.world) and its launch script [src/marsyards/worlds/launch/world_Rotated.launch.py](file:///home/saif/Desktop/ROAR/simulation_ws/src/marsyards/worlds/launch/world_Rotated.launch.py).
+The [terrain model](../models/mars_yard/model.sdf) uses the aligned meshes.
+The [base world](../worlds/marsyard.world), [rotated world](../worlds/world_Rotated.world)
+and [default simulation](../worlds/final_world_R&A.world) share the same models directory.
